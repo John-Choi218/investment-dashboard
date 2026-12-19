@@ -3,9 +3,45 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0f17">
 <title>투자 현황판</title>
+<script>
+  (function () {
+    var theme = "dark";
+    try {
+      var saved = localStorage.getItem("inv_theme");
+      if (saved === "light" || saved === "dark") theme = saved;
+    } catch (e) {}
+    document.documentElement.setAttribute("data-theme", theme);
+  })();
+</script>
 <style>
-  :root {
+  :root,
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --ground: #0b0f17;
+    --card: #141a24;
+    --fill: #1b2332;
+    --text: #f1f5f9;
+    --ink: #f1f5f9;
+    --line: #263244;
+    --quiet: #94a3b8;
+    --faint: #7c8ba1;
+    --key: #f1f5f9;
+    --on-key: #0b0f17;
+    --up: #f87171;
+    --down: #60a5fa;
+    --ok: #34d399;
+    --schd: #60a5fa;
+    --kschd: #38bdf8;
+    --tqqq: #fbbf24;
+    --chart-grid: #263244;
+    --field: #0f1622;
+    --track: #263244;
+  }
+  :root[data-theme="light"] {
+    color-scheme: light;
     --ground: #F6F7F9;
     --card: #FFFFFF;
     --fill: #F3F4F6;
@@ -22,26 +58,9 @@
     --schd: #2563EB;
     --kschd: #0EA5E9;
     --tqqq: #F59E0B;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --ground: #101114;
-      --card: #1B1D22;
-      --fill: rgb(255 255 255 / .07);
-      --text: #F4F5F7;
-      --ink: #F4F5F7;
-      --line: rgb(255 255 255 / .09);
-      --quiet: #B6BAC4;
-      --faint: #7E8490;
-      --key: #F4F5F7;
-      --on-key: #111214;
-      --up: #FF6B6B;
-      --down: #60A5FA;
-      --ok: #4ADE80;
-      --schd: #60A5FA;
-      --kschd: #38BDF8;
-      --tqqq: #FBBF24;
-    }
+    --chart-grid: #E5E7EB;
+    --field: #FFFFFF;
+    --track: #FFFFFF;
   }
   * { box-sizing: border-box; }
   body {
@@ -78,6 +97,7 @@
   }
   .card {
     background: var(--card);
+    border: 1px solid var(--line);
     border-radius: 20px;
     padding: 20px;
     min-width: 0;
@@ -118,6 +138,14 @@
     gap: 6px;
   }
   .pill-btn:active { transform: scale(.97); }
+  .icon-pill {
+    width: 36px;
+    min-width: 36px;
+    padding: 0;
+    justify-content: center;
+    font-size: 15px;
+    line-height: 1;
+  }
   .card-btn {
     appearance: none;
     border: 0;
@@ -287,8 +315,8 @@
   .field {
     appearance: none;
     width: 100%;
-    border: 0;
-    background: var(--card);
+    border: 1px solid var(--line);
+    background: var(--field);
     color: var(--text);
     font: inherit;
     font-size: 14px;
@@ -423,7 +451,7 @@
     width: 100%;
     height: 6px;
     border-radius: 999px;
-    background: var(--card);
+    background: var(--track);
     outline: none;
     margin: 8px 0;
   }
@@ -469,6 +497,7 @@
           <svg class="glyph" aria-hidden="true"><use href="#glyph-pencil"></use></svg>
           수량·원금 수정
         </button>
+        <button type="button" class="pill-btn icon-pill" id="themeToggleBtn" aria-label="라이트 모드로 전환" title="라이트 모드로 전환">☀️</button>
       </div>
     </div>
 
@@ -1511,7 +1540,7 @@ function renderChart(liveTotal, livePrincipal) {
   let grid = "";
   for (let t = minV; t <= maxV + tickStep * 0.01; t += tickStep) {
     const ty = yOf(t);
-    grid += `<line x1="${padL}" y1="${ty.toFixed(1)}" x2="${W - padR}" y2="${ty.toFixed(1)}" stroke="var(--fill)" stroke-width="1" />`;
+    grid += `<line x1="${padL}" y1="${ty.toFixed(1)}" x2="${W - padR}" y2="${ty.toFixed(1)}" stroke="var(--chart-grid)" stroke-width="1" />`;
     grid += `<text x="${padL - 5}" y="${(ty + 3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--quiet)">${fmtAxis(Math.round(t))}</text>`;
   }
 
@@ -1594,6 +1623,30 @@ function openEditor() {
   const panel = document.getElementById("editorPanel");
   panel.classList.toggle("open");
 }
+
+const themeToggleBtn = document.getElementById("themeToggleBtn");
+function getTheme() {
+  return document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+}
+function syncThemeToggle() {
+  if (!themeToggleBtn) return;
+  const isDark = getTheme() === "dark";
+  themeToggleBtn.textContent = isDark ? "☀️" : "🌙";
+  const label = isDark ? "라이트 모드로 전환" : "다크 모드로 전환";
+  themeToggleBtn.setAttribute("aria-label", label);
+  themeToggleBtn.setAttribute("title", label);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", isDark ? "#0b0f17" : "#F6F7F9");
+}
+if (themeToggleBtn) {
+  themeToggleBtn.addEventListener("click", () => {
+    const next = getTheme() === "dark" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", next);
+    try { localStorage.setItem("inv_theme", next); } catch (e) {}
+    syncThemeToggle();
+  });
+}
+syncThemeToggle();
 
 document.getElementById("toggleEditBtn").addEventListener("click", openEditor);
 
