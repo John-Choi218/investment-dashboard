@@ -4,7 +4,7 @@ Pickle 앱을 열지 않고도 집 PC·휴대폰 브라우저에서 `투자 현�
 
 - **프론트엔드**: 정적 HTML/CSS/JS (`index.html`) — Vercel 루트 `/`에서 서빙
 - **백엔드**: Vercel Serverless Functions (`api/load.js`, `api/quotes.js`) — npm 의존성 0개, Node.js 18+ 내장 `fetch` 사용
-- **저장소**: Private (`John-Choi218/investment-dashboard`)
+- **저장소**: Public (`John-Choi218/investment-dashboard`)
 - **비밀번호 잠금**: 없음 — 링크를 아는 사람이면 열 수 있으므로 주소 공유에 주의하세요. 검색엔진에는 `noindex` 헤더가 적용됩니다.
 
 ## 폴더 구조
