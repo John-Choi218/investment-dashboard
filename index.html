@@ -650,6 +650,225 @@ let liveQuotes = {
 
 const QUOTE_KEYS = ["kschdPx", "kschdPrev", "schdPx", "schdPrev", "tqqqPx", "tqqqPrev", "fx", "fxPrev"];
 
+// >>> CSV-PARSER-START
+// 공개 게시된 구글 시트 CSV를 외부 라이브러리 없이 읽는 RFC-4180 파서 (GitHub Pages 등 정적 호스팅용)
+const PUBLISHED_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQ2Hnk05dZY1k_JbPX813KOsoc3OMtor4z0JAhHc5Y-a5n9OMortllIpnPI3V7MmQ/pub?output=csv";
+
+function parseCsv(text) {
+  const src = String(text).replace(/^\uFEFF/, "");
+  const rows = [];
+  let row = [];
+  let field = "";
+  let inQuotes = false;
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (src[i + 1] === '"') { field += '"'; i++; continue; }
+        inQuotes = false;
+      } else {
+        field += ch;
+      }
+      continue;
+    }
+    if (ch === '"') { inQuotes = true; continue; }
+    if (ch === ",") { row.push(field); field = ""; continue; }
+    if (ch === "\r" || ch === "\n") {
+      if (ch === "\r" && src[i + 1] === "\n") i++;
+      row.push(field); field = "";
+      rows.push(row); row = [];
+      continue;
+    }
+    field += ch;
+  }
+  if (field !== "" || row.length > 0) { row.push(field); rows.push(row); }
+  return rows;
+}
+
+// " ₩ 181,508,416 ", "-₩ 14,747,500 ", "$ 34.19 ", "70.37%", "#DIV/0!", " ₩ - " 같은 시트 표시값을 숫자로 바꿉니다.
+function parseSheetNumber(value) {
+  if (value === null || value === undefined) return null;
+  let s = String(value).trim();
+  if (!s || s.charAt(0) === "#") return null;
+  if (s.endsWith("%")) s = s.slice(0, -1).trim();
+  s = s.replace(/[₩$,\s]/g, "");
+  if (!s || s === "-" || s === "+") return null;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+}
+
+function csvNumOr0(value) {
+  const n = parseSheetNumber(value);
+  return n === null ? 0 : n;
+}
+
+function csvPad2(n) {
+  return String(n).padStart(2, "0");
+}
+
+// lib/sheet.js의 buildSeries와 같은 규칙입니다. 5행부터 날짜별 기록을 묶고(종목별 후속 행의 D·H 합산),
+// TQQQ/QQQ 행에서 기록을 닫은 뒤 날짜 없는 계산용 블록은 무시합니다.
+function buildCsvSeries(rows) {
+  const records = [];
+  let active = null;
+  const closeActive = () => { if (active) { records.push(active); active = null; } };
+
+  for (let r = 5; r <= rows.length; r++) {
+    const cells = rows[r - 1];
+    if (!cells) continue;
+    const get = (idx) => (cells[idx] !== undefined ? cells[idx] : "");
+
+    const year = parseSheetNumber(get(0));
+    const month = parseSheetNumber(get(1));
+    const day = parseSheetNumber(get(2));
+    const hasDate =
+      year !== null && month !== null && day !== null &&
+      year >= 1900 && year <= 2999 && month >= 1 && month <= 12 && day >= 1 && day <= 31;
+
+    if (hasDate) {
+      closeActive();
+      active = {
+        year: Math.trunc(year),
+        month: Math.trunc(month),
+        day: Math.trunc(day),
+        invested: csvNumOr0(get(3)),
+        evaluated: csvNumOr0(get(7))
+      };
+    } else if (active) {
+      active.invested += csvNumOr0(get(3));
+      active.evaluated += csvNumOr0(get(7));
+    }
+
+    if (active) {
+      const leg = String(get(12) || "").trim().toUpperCase();
+      if (leg === "TQQQ" || leg === "QQQ") closeActive();
+    }
+  }
+  closeActive();
+
+  const byDate = new Map();
+  for (const rec of records) {
+    const key = `${csvPad2(rec.year % 100)}.${csvPad2(rec.month)}.${csvPad2(rec.day)}`;
+    let agg = byDate.get(key);
+    if (!agg) { agg = { invested: 0, evaluated: 0 }; byDate.set(key, agg); }
+    agg.invested += rec.invested;
+    agg.evaluated = rec.evaluated;
+  }
+
+  const dailyInv = [];
+  const dailyEval = [];
+  const dailyPrin = [];
+  let cumulative = 0;
+  for (const [key, agg] of byDate) {
+    const invested = Math.round(agg.invested);
+    dailyInv.push([key, invested]);
+    cumulative += invested;
+
+    const evaluated = Math.round(agg.evaluated);
+    if (evaluated !== 0 && Number.isFinite(evaluated)) {
+      dailyEval.push([key, evaluated]);
+      dailyPrin.push(cumulative);
+    }
+  }
+
+  const invByMonth = new Map();
+  for (const [key, value] of dailyInv) {
+    const ym = key.slice(0, 5);
+    invByMonth.set(ym, (invByMonth.get(ym) || 0) + value);
+  }
+  const invSeries = Array.from(invByMonth, ([ym, value]) => [ym, value]);
+
+  const evalByMonth = new Map();
+  const cumByMonth = new Map();
+  dailyEval.forEach(([key, value], index) => {
+    const ym = key.slice(0, 5);
+    evalByMonth.set(ym, value);
+    cumByMonth.set(ym, dailyPrin[index]);
+  });
+  const evalSeries = Array.from(evalByMonth, ([ym, value]) => [ym, value]);
+  const cumPrincipalSeries = Array.from(cumByMonth.values());
+
+  return {
+    DAILY_INV: dailyInv,
+    INV_SERIES: invSeries,
+    DAILY_PRIN: dailyPrin,
+    CUM_PRINCIPAL_SERIES: cumPrincipalSeries,
+    DAILY_EVAL: dailyEval,
+    EVAL_SERIES: evalSeries
+  };
+}
+
+function extractCsvHoldings(rows) {
+  const legs = { "K-SCHD": "kschdQty", "SCHD": "schdQty", "TQQQ": "tqqqQty" };
+  const found = { kschdQty: null, schdQty: null, tqqqQty: null };
+  const legOf = (row) => String((row && row[12]) || "").trim().toUpperCase();
+
+  // 엑셀 원본 G202:G204(현재 보유 블록)와 같은 위치를 먼저 확인합니다.
+  const fixed = [[201, "K-SCHD"], [202, "SCHD"], [203, "TQQQ"]];
+  if (rows.length > 203) {
+    let ok = true;
+    for (const [r, leg] of fixed) {
+      const row = rows[r] || [];
+      const qty = parseSheetNumber(row[6]);
+      if (legOf(row) !== leg || qty === null) { ok = false; break; }
+      found[legs[leg]] = qty;
+    }
+    if (ok) return found;
+  }
+
+  // 행 위치가 바뀌었으면 시트 아래에서부터 종목별 최신 수량을 찾습니다.
+  const latest = { kschdQty: null, schdQty: null, tqqqQty: null };
+  for (let r = rows.length - 1; r >= 4; r--) {
+    const row = rows[r] || [];
+    const key = legs[legOf(row)];
+    if (!key || latest[key] !== null) continue;
+    const qty = parseSheetNumber(row[6]);
+    if (qty !== null) latest[key] = qty;
+    if (latest.kschdQty !== null && latest.schdQty !== null && latest.tqqqQty !== null) break;
+  }
+  return latest;
+}
+
+// 게시된 CSV를 /api/load·/api/quotes와 같은 모양의 JSON으로 바꿉니다.
+// 1행 N1:Q1 = 현재가(kschdPx, schdPx, tqqqPx, fx), S1:V1 = 전일(kschdPrev, schdPrev, tqqqPrev, fxPrev)
+// 2행 A2 = totalPrincipal, 5행~ = investment 기록, 202~204행(또는 마지막 보유 블록) = 보유 수량
+function parsePublishedCsv(csvText) {
+  if (typeof csvText !== "string" || !csvText.trim()) return null;
+  const rows = parseCsv(csvText);
+  if (rows.length < 5) return null;
+
+  const q = rows[0] || [];
+  const qs = (idx) => parseSheetNumber(q[idx]);
+  const payload = {};
+  const quoteMap = {
+    kschdPx: 13, schdPx: 14, tqqqPx: 15, fx: 16,
+    kschdPrev: 18, schdPrev: 19, tqqqPrev: 20, fxPrev: 21
+  };
+  for (const [key, idx] of Object.entries(quoteMap)) {
+    const v = qs(idx);
+    if (v !== null && v > 0) payload[key] = v;
+  }
+
+  const totalPrincipal = parseSheetNumber(rows[1] && rows[1][0]);
+  if (totalPrincipal === null) return null;
+
+  const holdings = extractCsvHoldings(rows);
+  if (holdings.kschdQty === null || holdings.schdQty === null || holdings.tqqqQty === null) return null;
+
+  const series = buildCsvSeries(rows);
+  if (series.DAILY_INV.length === 0 || series.DAILY_EVAL.length === 0) return null;
+
+  payload.portfolio = {
+    kschdQty: holdings.kschdQty,
+    schdQty: holdings.schdQty,
+    tqqqQty: holdings.tqqqQty,
+    totalPrincipal,
+    ...series
+  };
+  return payload;
+}
+// <<< CSV-PARSER-END
+
 if (window.initialData && typeof window.initialData === "object") {
   for (const k of QUOTE_KEYS) {
     if (typeof window.initialData[k] === "number" && window.initialData[k] > 0) {
@@ -887,7 +1106,10 @@ function render() {
 
   document.getElementById("heroPrincipal").textContent = fmt(s.principal) + "원";
   document.getElementById("heroDivTotal").textContent = fmt(DIV_TOTAL) + "원";
-  document.getElementById("heroRefDate").textContent = `실시간 시세 · 환율 ${s.fx.toLocaleString("ko-KR")}원 · 배당 제외 순수 평가수익`;
+  const syncLabel = sheetLive
+    ? `구글 시트 실시간 연동${sheetSyncedAt ? " " + csvPad2(sheetSyncedAt.getHours()) + ":" + csvPad2(sheetSyncedAt.getMinutes()) : ""}`
+    : "실시간 시세";
+  document.getElementById("heroRefDate").textContent = `${syncLabel} · 환율 ${s.fx.toLocaleString("ko-KR")}원 · 배당 제외 순수 평가수익`;
 
   // Fill editor inputs
   document.getElementById("inKschdQty").value = s.kschdQty;
@@ -1173,8 +1395,18 @@ function renderChart(liveTotal, livePrincipal) {
   if (activeTab === "eval") {
     const baseEval = granLevel === 4 ? DAILY_EVAL : EVAL_SERIES;
     const basePrin = granLevel === 4 ? DAILY_PRIN : CUM_PRINCIPAL_SERIES;
-    const fullEval = [...baseEval, [granLevel === 4 ? "26.12.18" : "26.12", Math.round(liveTotal)]];
-    const fullPrin = [...basePrin, Math.round(livePrincipal)];
+    const now = new Date();
+    const liveDate = `${csvPad2(now.getFullYear() % 100)}.${csvPad2(now.getMonth() + 1)}` +
+      (granLevel === 4 ? `.${csvPad2(now.getDate())}` : "");
+    const fullEval = [...baseEval];
+    const fullPrin = [...basePrin];
+    if (fullEval.length && fullEval[fullEval.length - 1][0] === liveDate) {
+      fullEval[fullEval.length - 1] = [liveDate, Math.round(liveTotal)];
+      fullPrin[fullPrin.length - 1] = Math.round(livePrincipal);
+    } else {
+      fullEval.push([liveDate, Math.round(liveTotal)]);
+      fullPrin.push(Math.round(livePrincipal));
+    }
     let filteredEval = [];
     let filteredPrin = [];
     fullEval.forEach((pt, i) => {
@@ -1382,19 +1614,66 @@ document.getElementById("saveBtn").addEventListener("click", () => {
   render();
 });
 
+// GitHub Pages(*.github.io)에는 /api/* 서버가 없으므로 404 요청을 건너뛰고 게시된 구글 시트 CSV를 바로 읽습니다.
+// Netlify/Vercel에서는 기존 /api/load·/api/quotes를 먼저 시도하고, 실패하거나 portfolio가 없으면 CSV로 보완합니다.
+const IS_GITHUB_PAGES = /(^|\.)github\.io$/i.test(location.hostname || "");
+let sheetLive = false;
+let sheetSyncedAt = null;
+
+function applyLivePayload(data) {
+  if (!data || typeof data !== "object") return false;
+  let applied = false;
+  for (const k of QUOTE_KEYS) {
+    if (typeof data[k] === "number" && isFinite(data[k]) && data[k] > 0) {
+      liveQuotes[k] = data[k];
+      applied = true;
+    }
+  }
+  if (data.portfolio && applyPortfolio(data.portfolio)) {
+    sheetLive = true;
+    applied = true;
+  }
+  return applied;
+}
+
+async function fetchPublishedCsv() {
+  const res = await fetch(`${PUBLISHED_CSV_URL}&_t=${Date.now()}`, { cache: "no-store" });
+  if (!res.ok) return null;
+  const text = await res.text();
+  return parsePublishedCsv(text);
+}
+
+async function fetchApiJson(endpoint) {
+  try {
+    const res = await fetch(endpoint);
+    if (!res.ok) return null;
+    const text = await res.text();
+    try {
+      const json = JSON.parse(text);
+      return json && typeof json === "object" ? json : null;
+    } catch (e) {
+      return null;
+    }
+  } catch (e) {
+    return null;
+  }
+}
+
 async function refreshQuotes(manual, endpoint = "api/quotes") {
   const btn = document.getElementById("refreshBtn");
   if (manual && btn) btn.style.opacity = "0.6";
   try {
-    const res = await fetch(endpoint);
-    if (res.ok) {
-      const data = await res.json();
-      for (const k of QUOTE_KEYS) {
-        if (typeof data[k] === "number" && data[k] > 0) {
-          liveQuotes[k] = data[k];
-        }
-      }
-      if (data.portfolio) applyPortfolio(data.portfolio);
+    let data = IS_GITHUB_PAGES ? null : await fetchApiJson(endpoint);
+    let csvData = null;
+    if (!data || !data.portfolio) {
+      try { csvData = await fetchPublishedCsv(); } catch (e) { csvData = null; }
+    }
+    if (data && csvData && csvData.portfolio) {
+      data = { ...csvData, ...data, portfolio: data.portfolio || csvData.portfolio };
+    }
+    const payload = data || csvData;
+    if (payload && applyLivePayload(payload)) {
+      sheetSyncedAt = new Date();
       render();
     }
   } catch (e) {

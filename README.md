@@ -26,7 +26,8 @@ investment-dashboard-web/
 ├── test/
 │   ├── quotes.test.js   # 시세·API 테스트 (node --test)
 │   ├── netlify.test.js  # Netlify Functions 테스트 (node --test)
-│   └── sheet.test.js    # .xlsx 파싱·Drive 연동 테스트 (node --test)
+│   ├── sheet.test.js    # .xlsx 파싱·Drive 연동 테스트 (node --test)
+│   └── csv.test.js      # index.html 내장 CSV 파서 테스트 (node --test)
 ├── package.json
 ├── vercel.json
 └── .gitignore
@@ -83,6 +84,17 @@ investment-dashboard-web/
 3. 1~2분 뒤 `https://<사이트이름>.netlify.app` 주소가 생성됩니다.
 4. 생성된 주소를 PC·휴대폰 브라우저에서 열면 `/api/load`로 실시간 시세를 불러옵니다. **시세 새로고침** 버튼은 `/api/quotes`를 호출합니다.
 
+## GitHub Pages 배포 (백엔드 없음)
+
+저장소 루트를 그대로 GitHub Pages로 배포할 수 있습니다. `*.github.io` 주소에서는 `/api/*`를 호출하지 않고, 웹에 공개 게시된 구글 시트 CSV를 브라우저에서 직접 읽어 시세·보유 수량·원금·추이 시리즈를 갱신합니다(서버·환경 변수 불필요).
+
+- 주소: https://john-choi218.github.io/investment-dashboard/
+- 저장소 Settings → Pages → Source: `Deploy from a branch`, Branch: `main`, 폴더: `/(root)`
+- 실시간 시트 원본(웹에 게시됨): `https://docs.google.com/spreadsheets/d/e/2PACX-1vQ2Hnk05dZY1k_JbPX813KOsoc3OMtor4z0JAhHc5Y-a5n9OMortllIpnPI3V7MmQ/pub?output=csv`
+  - 1행 `N1:Q1`(현재가) · `S1:V1`(전일 종가) / 2행 `A2`(총 투자 원금) / 5행~(investment 기록) / 202~204행 `G`·`M`(현재 보유 블록)을 `index.html`에 내장된 RFC-4180 CSV 파서(`parsePublishedCsv`)가 읽습니다.
+  - 시트를 수정한 뒤에는 Google Sheets에서 **파일 → 공유 → 웹에 게시**된 CSV가 갱신되어 있는지 확인하세요(게시본은 별도 복사본이라 원본 파일과 값이 다를 수 있습니다).
+- Netlify/Vercel에서도 `/api/load`·`/api/quotes`가 실패하거나 `portfolio`가 없으면 같은 CSV로 자동 보완합니다.
+
 ## 로컬에서 테스트
 
 Node.js 18 이상이 필요합니다. 외부 패키지는 설치할 필요 없습니다.
@@ -91,7 +103,7 @@ Node.js 18 이상이 필요합니다. 외부 패키지는 설치할 필요 없�
 npm test
 ```
 
-테스트는 네이버 상승/하락 계산, Yahoo 폴백, 전체 8개 필드 응답, 일부 실패 시 기본값 폴백, `/api/load`·`/api/quotes` 핸들러의 200 응답과 캐시 헤더, Netlify Functions 핸들러의 200 응답·오류 시 500·비GET 405 응답, 그리고 `investment_latest.xlsx`의 보유 수량·원금·시리즈 파싱과 `DRIVE_FILE_ID` 연동 응답을 확인합니다.
+테스트는 네이버 상승/하락 계산, Yahoo 폴백, 전체 8개 필드 응답, 일부 실패 시 기본값 폴백, `/api/load`·`/api/quotes` 핸들러의 200 응답과 캐시 헤더, Netlify Functions 핸들러의 200 응답·오류 시 500·비GET 405 응답, `investment_latest.xlsx`의 보유 수량·원금·시리즈 파싱, `DRIVE_FILE_ID` 연동 응답, 그리고 `index.html` 내장 CSV 파서(`parseCsv`·`parseSheetNumber`·`parsePublishedCsv`)를 확인합니다.
 
 ## 참고
 
