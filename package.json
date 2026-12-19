@@ -1,0 +1,12 @@
+{
+  "name": "investment-dashboard-web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "투자 현황판 웹 대시보드 — Vercel 정적 페이지 + 실시간 시세 서버리스 함수 (의존성 0)",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

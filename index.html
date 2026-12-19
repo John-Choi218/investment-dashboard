@@ -1,0 +1,1417 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>투자 현황판</title>
+<style>
+  :root {
+    --ground: #F6F7F9;
+    --card: #FFFFFF;
+    --fill: #F3F4F6;
+    --text: #111214;
+    --ink: #111214;
+    --line: #E5E7EB;
+    --quiet: #6B7078;
+    --faint: #9AA0A8;
+    --key: #000000;
+    --on-key: #FFFFFF;
+    --up: #E03E3E;
+    --down: #2563EB;
+    --ok: #16A34A;
+    --schd: #2563EB;
+    --kschd: #0EA5E9;
+    --tqqq: #F59E0B;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #101114;
+      --card: #1B1D22;
+      --fill: rgb(255 255 255 / .07);
+      --text: #F4F5F7;
+      --ink: #F4F5F7;
+      --line: rgb(255 255 255 / .09);
+      --quiet: #B6BAC4;
+      --faint: #7E8490;
+      --key: #F4F5F7;
+      --on-key: #111214;
+      --up: #FF6B6B;
+      --down: #60A5FA;
+      --ok: #4ADE80;
+      --schd: #60A5FA;
+      --kschd: #38BDF8;
+      --tqqq: #FBBF24;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--text);
+    font-family: Pretendard, system-ui, -apple-system, sans-serif;
+    font-variant-numeric: tabular-nums;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .wrap {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 16px 16px calc(32px + env(safe-area-inset-bottom));
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  @media (min-width: 720px) {
+    .wrap {
+      padding: 24px 24px calc(40px + env(safe-area-inset-bottom));
+      grid-template-columns: 1.05fr 0.95fr;
+      align-items: start;
+    }
+    .hero-span { grid-column: 1 / -1; }
+  }
+  .col {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+  }
+  .card {
+    background: var(--card);
+    border-radius: 20px;
+    padding: 20px;
+    min-width: 0;
+  }
+  .hero {
+    background: linear-gradient(135deg, #14181F 0%, #1D2939 55%, #233B57 100%);
+    color: #FFFFFF;
+    overflow: hidden;
+  }
+  .hero .quiet { color: rgb(255 255 255 / .72); }
+  .hero .fill-box {
+    background: rgb(255 255 255 / .12);
+    border-radius: 12px;
+    padding: 12px 14px;
+  }
+  .hero-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .pill-btn {
+    appearance: none;
+    border: 0;
+    background: rgb(255 255 255 / .14);
+    color: #FFFFFF;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 14px;
+    min-height: 36px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: transform 120ms ease-out, opacity 120ms ease-out;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .pill-btn:active { transform: scale(.97); }
+  .card-btn {
+    appearance: none;
+    border: 0;
+    background: var(--fill);
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 9px 14px;
+    min-height: 44px;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: transform 120ms ease-out;
+  }
+  .card-btn:active { transform: scale(.97); }
+  .card-btn.primary {
+    background: var(--key);
+    color: var(--on-key);
+  }
+  .big-num {
+    font-size: 34px;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    margin: 4px 0 8px;
+  }
+  .big-unit {
+    font-size: 20px;
+    font-weight: 600;
+    opacity: .75;
+    margin-left: 2px;
+  }
+  .profit-line {
+    font-size: 15px;
+    font-weight: 600;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .hero .badge.up { background: rgb(255 107 107 / .22); color: #FFD1D1; }
+  .hero .badge.down { background: rgb(96 165 250 / .22); color: #DBEAFE; }
+  .hero-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .k-label { font-size: 12px; color: var(--quiet); margin-bottom: 3px; }
+  .hero .k-label { color: rgb(255 255 255 / .72); }
+  .k-val { font-size: 15px; font-weight: 600; }
+
+  .sec-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .sec-title {
+    font-size: 17px;
+    font-weight: 700;
+    margin: 0;
+    text-wrap: balance;
+  }
+  .sec-sub {
+    font-size: 13px;
+    color: var(--quiet);
+  }
+
+  /* Allocation bar */
+  .alloc-bar {
+    height: 12px;
+    border-radius: 999px;
+    background: var(--fill);
+    overflow: hidden;
+    display: flex;
+    margin: 10px 0 12px;
+  }
+  .alloc-seg { height: 100%; transition: width 200ms ease-out; }
+  .alloc-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 13px;
+    margin-bottom: 14px;
+  }
+  .dot-row { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 999px; flex: 0 0 auto; }
+  .rebal-box {
+    background: var(--fill);
+    border-radius: 12px;
+    padding: 12px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    font-size: 14px;
+  }
+  .up-txt { color: var(--up); font-weight: 600; }
+  .down-txt { color: var(--down); font-weight: 600; }
+
+  /* Holdings list */
+  .stock-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .stock-row {
+    width: 100%;
+    text-align: left;
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    padding: 12px 10px;
+    margin: 0 -10px;
+    width: calc(100% + 20px);
+    border-radius: 12px;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    min-height: 56px;
+    transition: transform 120ms ease-out, background 120ms ease-out;
+  }
+  .stock-row:active { transform: scale(.985); background: var(--fill); }
+  .stock-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .stock-name { font-size: 15px; font-weight: 600; }
+  .stock-meta { font-size: 13px; color: var(--quiet); margin-top: 2px; }
+  .stock-right { text-align: right; flex: 0 0 auto; }
+  .stock-val { font-size: 15px; font-weight: 700; }
+  .stock-pct { font-size: 13px; color: var(--quiet); margin-top: 2px; }
+
+  /* Inline editor */
+  .editor {
+    background: var(--fill);
+    border-radius: 12px;
+    padding: 14px;
+    margin-top: 10px;
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .editor.open { display: flex; }
+  .edit-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .field-wrap label {
+    display: block;
+    font-size: 12px;
+    color: var(--quiet);
+    margin-bottom: 4px;
+  }
+  .field {
+    appearance: none;
+    width: 100%;
+    border: 0;
+    background: var(--card);
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 10px 12px;
+    min-height: 44px;
+    border-radius: 12px;
+    outline: none;
+  }
+  .field:focus { box-shadow: 0 0 0 2px var(--key); }
+  .edit-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 2px;
+  }
+
+  /* Segmented tabs */
+  .seg {
+    background: var(--fill);
+    border-radius: 999px;
+    padding: 4px;
+    display: inline-flex;
+    gap: 2px;
+    margin-bottom: 14px;
+  }
+  .seg-btn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--quiet);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 14px;
+    min-height: 36px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: transform 120ms ease-out;
+  }
+  .seg-btn.active {
+    background: var(--key);
+    color: var(--on-key);
+  }
+  .seg-btn:active { transform: scale(.97); }
+
+  .chart-readout {
+    background: var(--fill);
+    border-radius: 12px;
+    padding: 10px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+    margin-bottom: 10px;
+    min-height: 42px;
+  }
+  .chart-box {
+    width: 100%;
+    height: 280px;
+    position: relative;
+  }
+  .chart-box svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+    overflow: visible;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .div-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-top: 10px;
+    max-height: 220px;
+    overflow-y: auto;
+  }
+  .div-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 9px 4px;
+    font-size: 14px;
+  }
+
+  .memo-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .memo-tile {
+    background: var(--fill);
+    border-radius: 12px;
+    padding: 12px 14px;
+  }
+  .footer-link {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 48px;
+    border-radius: 14px;
+    background: var(--card);
+    color: var(--text);
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 600;
+    transition: transform 120ms ease-out;
+  }
+  .footer-link:active { transform: scale(.97); }
+  .gran-wrap {
+    margin-top: 10px;
+    padding: 10px 12px;
+    background: var(--fill);
+    border-radius: 12px;
+  }
+  .gran-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    color: var(--quiet);
+    margin-bottom: 6px;
+  }
+  .gran-range {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--card);
+    outline: none;
+    margin: 8px 0;
+  }
+  .gran-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    background: var(--key);
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgb(0 0 0 / .22);
+  }
+  .gran-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--quiet);
+  }
+  svg.glyph { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+</style>
+</head>
+<body>
+<svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden;">
+  <symbol id="glyph-rotate-ccw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></symbol>
+  <symbol id="glyph-pencil" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+  <symbol id="glyph-chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></symbol>
+</svg>
+<div class="wrap">
+  <!-- HERO -->
+  <section class="card hero hero-span" aria-label="총 자산 요약">
+    <div class="hero-top">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <svg class="glyph" style="width:22px;height:22px;" aria-hidden="true"><use href="#glyph-chart"></use></svg>
+        <span style="font-size:15px;font-weight:700;">주식투자 장부</span>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+        <button type="button" class="pill-btn" id="refreshBtn" aria-label="실시간 시세 새로고침">
+          <svg class="glyph" aria-hidden="true"><use href="#glyph-rotate-ccw"></use></svg>
+          시세 새로고침
+        </button>
+        <button type="button" class="pill-btn" id="toggleEditBtn">
+          <svg class="glyph" aria-hidden="true"><use href="#glyph-pencil"></use></svg>
+          수량·원금 수정
+        </button>
+      </div>
+    </div>
+
+    <div class="k-label">총 평가 금액</div>
+    <div class="big-num" id="heroTotal">-<span class="big-unit">원</span></div>
+    <div class="profit-line">
+      <span id="heroProfit">-</span>
+      <span class="badge" id="heroPct">-</span>
+      <span class="quiet" style="font-size:13px;font-weight:400;" id="heroRefDate">2026.12.17 종가 · 환율 1,350.8원</span>
+    </div>
+
+    <div class="hero-grid">
+      <div class="fill-box">
+        <div class="k-label">총 투자 원금</div>
+        <div class="k-val" id="heroPrincipal">-</div>
+      </div>
+      <div class="fill-box">
+        <div class="k-label">누적 배당금 (세전)</div>
+        <div class="k-val" id="heroDivTotal">11,708,302원</div>
+      </div>
+    </div>
+
+    <div class="editor" id="editorPanel" style="background:rgb(255 255 255 / .12); color:#FFFFFF;">
+      <div class="edit-grid">
+        <div class="field-wrap">
+          <label style="color:rgb(255 255 255 / .78)">K-SCHD 수량 (주)</label>
+          <input class="field" id="inKschdQty" type="number" inputmode="numeric">
+        </div>
+        <div class="field-wrap">
+          <label style="color:rgb(255 255 255 / .78)">SCHD 수량 (주)</label>
+          <input class="field" id="inSchdQty" type="number" inputmode="numeric">
+        </div>
+        <div class="field-wrap">
+          <label style="color:rgb(255 255 255 / .78)">TQQQ 수량 (주)</label>
+          <input class="field" id="inTqqqQty" type="number" inputmode="numeric">
+        </div>
+        <div class="field-wrap">
+          <label style="color:rgb(255 255 255 / .78)">총 투자 원금 (원)</label>
+          <input class="field" id="inPrincipal" type="number" inputmode="numeric">
+        </div>
+      </div>
+      <div class="edit-actions">
+        <button type="button" class="pill-btn" id="resetBtn">엑셀 기준 복원</button>
+        <button type="button" class="pill-btn" style="background:#FFFFFF;color:#111214;" id="saveBtn">적용</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- LEFT COLUMN -->
+  <div class="col">
+    <!-- HOLDINGS -->
+    <section class="card">
+      <div class="sec-head">
+        <h2 class="sec-title">보유 종목</h2>
+        <span class="sec-sub" id="holdingsCount">3종목</span>
+      </div>
+      <div class="stock-list" id="stockList"></div>
+    </section>
+
+    <!-- ALLOCATION & REBALANCING -->
+    <section class="card">
+      <div class="sec-head">
+        <h2 class="sec-title">목표 비중 · 리밸런싱</h2>
+        <span class="sec-sub">목표 85% : 15%</span>
+      </div>
+      <div class="alloc-bar" aria-label="현재 비중">
+        <div class="alloc-seg" id="segKschd" style="background:var(--kschd);"></div>
+        <div class="alloc-seg" id="segSchd" style="background:var(--schd);"></div>
+        <div class="alloc-seg" id="segTqqq" style="background:var(--tqqq);"></div>
+      </div>
+      <div class="alloc-legend" id="allocLegend"></div>
+      <div class="rebal-box" id="rebalBox"></div>
+    </section>
+
+    <!-- DAILY PERFORMANCE -->
+    <section class="card" aria-label="전 영업일 대비 일간 수익">
+      <div class="sec-head">
+        <h2 class="sec-title">전 영업일 대비 · 일간 수익</h2>
+        <span class="sec-sub">환율 변동 포함</span>
+      </div>
+      <div class="rebal-box" id="dailySummaryBox" style="margin-top:0; margin-bottom:12px;"></div>
+      <div class="stock-list" id="dailyStockList"></div>
+      <div class="quiet" id="dailyFxLine" style="font-size:12px; margin-top:10px; text-align:right;"></div>
+    </section>
+  </div>
+
+  <!-- RIGHT COLUMN -->
+  <div class="col">
+    <!-- CHART & DIVIDENDS -->
+    <section class="card">
+      <div class="sec-head" style="margin-bottom:10px;">
+        <h2 class="sec-title">추이 · 배당금</h2>
+      </div>
+      <div class="seg" role="tablist">
+        <button type="button" class="seg-btn active" data-tab="eval">평가액 추이</button>
+        <button type="button" class="seg-btn" data-tab="invest">순투자</button>
+        <button type="button" class="seg-btn" data-tab="div">배당금</button>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;" id="yearFilter" role="tablist">
+        <button type="button" class="seg-btn" style="background:var(--fill);padding:6px 12px;min-height:32px;font-size:12px;" data-year="all">전체</button>
+        <button type="button" class="seg-btn" style="background:var(--fill);padding:6px 12px;min-height:32px;font-size:12px;" data-year="24">2024</button>
+        <button type="button" class="seg-btn" style="background:var(--fill);padding:6px 12px;min-height:32px;font-size:12px;" data-year="25">2025</button>
+        <button type="button" class="seg-btn active" style="background:var(--key);color:var(--on-key);padding:6px 12px;min-height:32px;font-size:12px;" data-year="26">2026</button>
+      </div>
+      <div class="chart-readout" id="chartReadout">
+        <span class="quiet">막대를 누르면 상세가 나와요</span>
+        <strong>-</strong>
+      </div>
+      <div class="alloc-legend" id="chartLegend" style="margin-bottom:8px;font-size:12px;"></div>
+      <div class="chart-box" id="chartBox"></div>
+      <div class="gran-wrap">
+        <div class="gran-head">
+          <span>기간 단위 조절</span>
+          <strong id="granLabel" style="color:var(--text);">일별</strong>
+        </div>
+        <input class="gran-range" id="granRange" type="range" min="0" max="4" step="1" value="4" aria-label="기간 세분화 조절">
+        <div class="gran-labels">
+          <span>연도별</span>
+          <span>반기별</span>
+          <span>분기별</span>
+          <span>월별</span>
+          <span>일별</span>
+        </div>
+      </div>
+      <div class="div-list" id="divList" style="display:none;"></div>
+    </section>
+
+    <!-- YEARLY PERFORMANCE -->
+    <section class="card" aria-label="연도별 수익 및 투자원금">
+      <div class="sec-head">
+        <h2 class="sec-title">연도별 수익 · 투자원금</h2>
+        <span class="sec-sub">배당 제외 평가손익</span>
+      </div>
+      <div id="yearlyList" style="display:flex;flex-direction:column;gap:10px;"></div>
+    </section>
+
+    <!-- FUNDING MEMO -->
+    <section class="card">
+      <div class="sec-head">
+        <h2 class="sec-title">자금 출처 메모</h2>
+        <span class="sec-sub">통계 시트 기준</span>
+      </div>
+      <div class="memo-grid">
+        <div class="memo-tile">
+          <div class="k-label">엄마돈 투입</div>
+          <div class="k-val">8,174,437원</div>
+        </div>
+        <div class="memo-tile">
+          <div class="k-label">신용대출 투입</div>
+          <div class="k-val">25,000,000원</div>
+        </div>
+      </div>
+    </section>
+
+    <div class="footer-link" style="cursor:default;color:var(--quiet);font-weight:500;">
+      수량·원금 수정값은 이 브라우저에만 저장됩니다
+    </div>
+  </div>
+</div>
+
+<script>
+const DEFAULTS = {
+  kschdQty: 7221,
+  schdQty: 2052,
+  tqqqQty: 537,
+  principal: 181508416
+};
+
+let liveQuotes = {
+  kschdPx: 14355,
+  kschdPrev: 14205,
+  schdPx: 33.69,
+  schdPrev: 33.69,
+  tqqqPx: 51.51,
+  tqqqPrev: 51.51,
+  fx: 1336.15,
+  fxPrev: 1336.15
+};
+
+const QUOTE_KEYS = ["kschdPx", "kschdPrev", "schdPx", "schdPrev", "tqqqPx", "tqqqPrev", "fx", "fxPrev"];
+
+if (window.initialData && typeof window.initialData === "object") {
+  for (const k of QUOTE_KEYS) {
+    if (typeof window.initialData[k] === "number" && window.initialData[k] > 0) {
+      liveQuotes[k] = window.initialData[k];
+    }
+  }
+}
+
+const DAILY_EVAL = [
+  ["24.01.02", 21733760], ["24.01.03", 25876625], ["24.01.04", 27629920], ["24.01.05", 29770020],
+  ["24.01.08", 30773190], ["24.01.22", 32658240], ["24.01.29", 34428166], ["24.02.01", 33900483],
+  ["24.02.02", 34221964], ["24.02.07", 34331077], ["24.02.14", 34363707], ["24.02.20", 34808188],
+  ["24.02.21", 34839047], ["24.02.22", 43453342], ["24.03.22", 46582940], ["24.04.20", 46084563],
+  ["24.05.23", 50602135], ["24.06.03", 51949587], ["24.06.21", 54474672], ["24.07.17", 58279068],
+  ["24.07.19", 59697195], ["24.07.25", 55259969], ["24.08.08", 64205314], ["24.08.21", 67001399],
+  ["24.09.20", 68634189], ["24.10.22", 91151968], ["24.11.18", 93071640], ["24.11.27", 114039624],
+  ["24.12.20", 122263070], ["24.12.24", 125771966], ["25.01.02", 126177138], ["25.01.21", 138853222],
+  ["25.01.25", 144562202], ["25.02.24", 138993695], ["25.02.28", 140975220], ["25.04.01", 136667242],
+  ["25.04.23", 121592332], ["25.05.21", 128574171], ["25.06.21", 132959400], ["25.07.21", 139932130],
+  ["25.08.12", 141715761], ["25.08.21", 145698072], ["25.09.19", 150126471], ["25.10.21", 157738264],
+  ["26.01.07", 164592203], ["26.01.21", 171586677], ["26.02.13", 180356356], ["26.02.17", 181507243],
+  ["26.02.20", 183500966], ["26.03.02", 185628875], ["26.03.20", 182624873], ["26.03.31", 184908017],
+  ["26.04.22", 195796848], ["26.05.21", 214643355], ["26.05.26", 221812142], ["26.06.02", 222741735],
+  ["26.06.22", 207366886], ["26.06.30", 209374099], ["26.07.14", 203107497], ["26.07.22", 204194327],
+  ["26.08.05", 203878005], ["26.08.18", 205589344], ["26.08.21", 250957014], ["26.09.21", 248911981],
+  ["26.10.01", 240868830], ["26.10.21", 244131495], ["26.10.26", 246499207], ["26.11.20", 228588638]
+];
+
+const DAILY_PRIN = [
+  23621085, 27580044, 29638528, 30695838, 31703136, 32791354, 32872701, 33029281,
+  33111301, 33275892, 33358153, 33501781, 41676218, 42381618, 43655040, 45411514,
+  45855159, 47770159, 48466396, 50523780, 51451780, 76451780, 76856625, 77311630,
+  77655691, 78253540, 96276713, 105276713, 105609674, 107825064, 118980659, 119411519,
+  120131519, 120235454, 120945454, 122145454, 122839609, 123467809, 123769009, 124966639,
+  126109519, 126825640, 127479570, 128648995, 129889635, 130422607, 131465487, 131773487,
+  132273487, 133357447, 133757637, 135321137, 136102565, 136694003, 137416003, 122668503,
+  123308878, 124090138, 126345788, 127948433, 128048433, 178048433, 178879071, 179659876,
+  179759876, 180877716, 180977716, 181508416
+];
+
+const DAILY_INV = [
+  ["23.12.18", 16000000], ["23.12.20", 4000000], ["24.01.02", 3621085], ["24.01.03", 3958959],
+  ["24.01.04", 2058484], ["24.01.05", 1057310], ["24.01.08", 1007298], ["24.01.22", 1088218],
+  ["24.01.29", 81347], ["24.02.01", 156580], ["24.02.02", 82020], ["24.02.05", 88120],
+  ["24.02.07", 76471], ["24.02.14", 82261], ["24.02.20", 143628], ["24.02.21", 8174437],
+  ["24.02.22", 705400], ["24.03.22", 1273422], ["24.04.20", 1756474], ["24.05.23", 443645],
+  ["24.06.03", 1915000], ["24.06.21", 696237], ["24.07.17", 2057384], ["24.07.19", 928000],
+  ["24.07.25", 25000000], ["24.08.08", 404845], ["24.08.21", 455005], ["24.09.20", 344061],
+  ["24.10.22", 597849], ["24.11.18", 18023173], ["24.11.27", 9000000], ["24.12.20", 332961],
+  ["24.12.24", 2215390], ["25.01.02", 11155595], ["25.01.21", 430860], ["25.01.25", 720000],
+  ["25.02.24", 103935], ["25.02.28", 710000], ["25.04.01", 1200000], ["25.04.23", 694155],
+  ["25.05.21", 628200], ["25.06.21", 301200], ["25.07.21", 1197630], ["25.08.12", 1142880],
+  ["25.08.21", 716121], ["25.09.19", 653930], ["25.10.21", 1169425], ["26.01.07", 1240640],
+  ["26.01.21", 532972], ["26.02.13", 1042880], ["26.02.17", 308000], ["26.02.20", 500000],
+  ["26.03.02", 1083960], ["26.03.20", 400190], ["26.03.31", 1563500], ["26.04.22", 781428],
+  ["26.05.21", 591438], ["26.05.26", 722000], ["26.06.02", -14747500], ["26.06.22", 640375],
+  ["26.06.30", 781260], ["26.07.14", 2255650], ["26.07.22", 1602645], ["26.08.05", 100000],
+  ["26.08.18", 50000000], ["26.08.21", 830638], ["26.09.21", 780805], ["26.10.01", 100000],
+  ["26.10.21", 1117840], ["26.10.26", 100000], ["26.11.20", 530700]
+];
+
+const CUM_PRINCIPAL_SERIES = [
+  32872701, 42381618, 43655040, 45411514, 45855159, 48466396, 76451780, 77311630,
+  77655691, 78253540, 105276713, 107825064, 120131519, 120945454, 122839609, 123467809,
+  123769009, 124966639, 126825640, 127479570, 128648995, 130422607, 132273487, 135321137,
+  136102565, 137416003, 124090138, 127948433, 178879071, 179659876, 180977716, 181508416
+];
+
+const EVAL_SERIES = [
+  ["24.01", 34428166], ["24.02", 43453342], ["24.03", 46582940], ["24.04", 46084563],
+  ["24.05", 50602135], ["24.06", 54474672], ["24.07", 55259969], ["24.08", 67001399],
+  ["24.09", 68634189], ["24.10", 91151968], ["24.11", 114039624], ["24.12", 125771966],
+  ["25.01", 144562202], ["25.02", 140975220], ["25.04", 121592332], ["25.05", 128574171],
+  ["25.06", 132959400], ["25.07", 139932130], ["25.08", 145698072], ["25.09", 150126471],
+  ["25.10", 157738264], ["26.01", 171586677], ["26.02", 183500966], ["26.03", 184908017],
+  ["26.04", 195796848], ["26.05", 221812142], ["26.06", 209374099], ["26.07", 204194327],
+  ["26.08", 250957014], ["26.09", 248911981], ["26.10", 246499207], ["26.11", 228588638]
+];
+
+const INV_SERIES = [
+  ["23.12", 20000000], ["24.01", 12872701], ["24.02", 9508917], ["24.03", 1273422],
+  ["24.04", 1756474], ["24.05", 443645], ["24.06", 2611237], ["24.07", 27985384],
+  ["24.08", 859850], ["24.09", 344061], ["24.10", 597849], ["24.11", 27023173],
+  ["24.12", 2548351], ["25.01", 12306455], ["25.02", 813935], ["25.04", 1894155],
+  ["25.05", 628200], ["25.06", 301200], ["25.07", 1197630], ["25.08", 1859001],
+  ["25.09", 653930], ["25.10", 1169425], ["26.01", 1773612], ["26.02", 1850880],
+  ["26.03", 3047650], ["26.04", 781428], ["26.05", 1313438], ["26.06", -13325865],
+  ["26.07", 3858295], ["26.08", 50930638], ["26.09", 780805], ["26.10", 1317840],
+  ["26.11", 530700]
+];
+
+const MONTHLY_DIVS = [
+  ["24.01", 44948], ["24.02", 61890], ["24.03", 78144], ["24.04", 71456],
+  ["24.05", 91455], ["24.06", 111384], ["24.07", 111384], ["24.08", 156702],
+  ["24.09", 262455], ["24.10", 130832], ["24.11", 131206], ["24.12", 598917],
+  ["25.01", 147592], ["25.02", 213660], ["25.03", 679029], ["25.04", 193120],
+  ["25.05", 126256], ["25.06", 667078], ["25.07", 183056], ["25.08", 162750],
+  ["25.09", 695305], ["25.10", 214358], ["25.11", 169740], ["25.12", 835934],
+  ["26.01", 226320], ["26.02", 185696], ["26.03", 845523], ["26.04", 209916],
+  ["26.05", 192885], ["26.06", 825156], ["26.07", 299205], ["26.08", 246716],
+  ["26.09", 1015309], ["26.10", 279084], ["26.11", 251650], ["26.12", 992191]
+];
+
+const DIV_EVENTS = [
+  ["24.01", "2024-01-03", "K-SCHD", "1,322주 × 34원", 44948],
+  ["24.02", "2024-02-02", "K-SCHD", "2,063주 × 30원", 61890],
+  ["24.03", "2024-03-05", "K-SCHD", "2,442주 × 32원", 78144],
+  ["24.04", "2024-04-02", "K-SCHD", "2,552주 × 28원", 71456],
+  ["24.05", "2024-05-03", "K-SCHD", "2,613주 × 35원", 91455],
+  ["24.06", "2024-06-04", "K-SCHD", "2,652주 × 42원", 111384],
+  ["24.07", "2024-07-02", "K-SCHD", "2,652주 × 42원", 111384],
+  ["24.08", "2024-08-02", "K-SCHD", "3,822주 × 41원", 156702],
+  ["24.09", "2024-09-03", "K-SCHD", "3,836주 × 39원", 149604],
+  ["24.09", "2024-09-30", "SCHD", "337주 × $0.2515", 112851],
+  ["24.10", "2024-10-04", "K-SCHD", "3,848주 × 34원", 130832],
+  ["24.11", "2024-11-04", "K-SCHD", "3,859주 × 34원", 131206],
+  ["24.12", "2024-12-03", "K-SCHD", "3,870주 × 48원", 185760],
+  ["24.12", "2024-12-16", "SCHD", "1,125주 × $0.2645", 413157],
+  ["25.01", "2025-01-03", "K-SCHD", "3,884주 × 38원", 147592],
+  ["25.02", "2025-02-04", "K-SCHD", "4,748주 × 45원", 213660],
+  ["25.03", "2025-03-05", "K-SCHD", "4,828주 × 35원", 168980],
+  ["25.03", "2025-03-31", "SCHD", "1,403주 × $0.2488", 510049],
+  ["25.04", "2025-04-02", "K-SCHD", "4,828주 × 40원", 193120],
+  ["25.05", "2025-05-07", "K-SCHD", "4,856주 × 26원", 126256],
+  ["25.06", "2025-06-04", "K-SCHD", "4,867주 × 39원", 189813],
+  ["25.06", "2025-06-30", "SCHD", "1,338주 × $0.2602", 477265],
+  ["25.07", "2025-07-02", "K-SCHD", "5,384주 × 34원", 183056],
+  ["25.08", "2025-08-04", "K-SCHD", "5,425주 × 30원", 162750],
+  ["25.09", "2025-09-02", "K-SCHD", "5,625주 × 35원", 196875],
+  ["25.09", "2025-09-29", "SCHD", "1,371주 × $0.2604", 498430],
+  ["25.10", "2025-10-02", "K-SCHD", "5,641주 × 38원", 214358],
+  ["25.11", "2025-11-04", "K-SCHD", "5,658주 × 30원", 169740],
+  ["25.12", "2025-12-02", "K-SCHD", "5,658주 × 38원", 215004],
+  ["25.12", "2025-12-15", "SCHD", "1,560주 × $0.2782", 620930],
+  ["26.01", "2026-01-05", "K-SCHD", "5,658주 × 40원", 226320],
+  ["26.02", "2026-02-03", "K-SCHD", "5,803주 × 32원", 185696],
+  ["26.03", "2026-03-04", "K-SCHD", "5,816주 × 38원", 221008],
+  ["26.03", "2026-03-30", "SCHD", "1,616주 × $0.2569", 624515],
+  ["26.04", "2026-04-02", "K-SCHD", "5,831주 × 36원", 209916],
+  ["26.05", "2026-05-06", "K-SCHD", "5,845주 × 33원", 192885],
+  ["26.06", "2026-06-02", "K-SCHD", "6,567주 × 36원", 236412],
+  ["26.06", "2026-06-29", "SCHD", "1,515주 × $0.2525", 588744],
+  ["26.07", "2026-07-02", "K-SCHD", "6,649주 × 45원", 299205],
+  ["26.08", "2026-08-04", "K-SCHD", "6,668주 × 37원", 246716],
+  ["26.09", "2026-09-02", "K-SCHD", "7,156주 × 30원", 214680],
+  ["26.09", "2026-09-28", "SCHD", "2,187주 × $0.2665", 800629],
+  ["26.10", "2026-10-02", "K-SCHD", "7,156주 × 39원", 279084],
+  ["26.11", "2026-11-03", "K-SCHD", "7,190주 × 35원", 251650],
+  ["26.12", "2026-12-02", "K-SCHD", "7,221주 × 30원", 216630],
+  ["26.12", "2026-12-14", "SCHD", "2,052주 × $0.2798", 775561]
+];
+
+const DIV_TOTAL = MONTHLY_DIVS.reduce((s, d) => s + d[1], 0);
+const KEYS = Object.keys(DEFAULTS);
+
+function getState() {
+  const s = { ...liveQuotes };
+  for (const k of KEYS) {
+    const v = localStorage.getItem("inv_" + k);
+    s[k] = v !== null && v !== "" && !isNaN(Number(v)) ? Number(v) : DEFAULTS[k];
+  }
+  return s;
+}
+
+const fmt = n => Math.round(n).toLocaleString("ko-KR");
+const fmtSign = n => (n >= 0 ? "+" : "-") + fmt(Math.abs(n));
+const fmtShort = n => {
+  const abs = Math.abs(n);
+  const sign = n < 0 ? "-" : "";
+  if (abs >= 1e8) return sign + (abs / 1e8).toFixed(2) + "억";
+  if (abs >= 1e4) return sign + Math.round(abs / 1e4).toLocaleString("ko-KR") + "만";
+  return fmt(n);
+};
+
+let activeTab = "eval";
+let activeYear = "26";
+let granLevel = 4; // 0: 연도별, 1: 반기별, 2: 분기별, 3: 월별, 4: 일별
+let selectedIdx = null;
+const GRAN_NAMES = ["연도별", "반기별", "분기별", "월별", "일별"];
+
+function render() {
+  const s = getState();
+  const kschdVal = s.kschdQty * s.kschdPx;
+  const schdVal = s.schdQty * s.schdPx * s.fx;
+  const tqqqVal = s.tqqqQty * s.tqqqPx * s.fx;
+  const totalVal = kschdVal + schdVal + tqqqVal;
+  const profit = totalVal - s.principal;
+  const pct = s.principal > 0 ? (profit / s.principal) * 100 : 0;
+
+  const kschdPrevVal = s.kschdQty * (liveQuotes.kschdPrev || s.kschdPx);
+  const schdPrevVal = s.schdQty * (liveQuotes.schdPrev || s.schdPx) * (liveQuotes.fxPrev || s.fx);
+  const tqqqPrevVal = s.tqqqQty * (liveQuotes.tqqqPrev || s.tqqqPx) * (liveQuotes.fxPrev || s.fx);
+  const prevTotalVal = kschdPrevVal + schdPrevVal + tqqqPrevVal;
+  const dayProfit = totalVal - prevTotalVal;
+  const dayPct = prevTotalVal > 0 ? (dayProfit / prevTotalVal) * 100 : 0;
+
+  document.getElementById("heroTotal").innerHTML = `${fmt(totalVal)}<span class="big-unit">원</span>`;
+  document.getElementById("heroProfit").textContent = `${fmtSign(profit)}원`;
+  const badge = document.getElementById("heroPct");
+  badge.textContent = `${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%`;
+  badge.className = "badge " + (pct >= 0 ? "up" : "down");
+
+  document.getElementById("heroPrincipal").textContent = fmt(s.principal) + "원";
+  document.getElementById("heroDivTotal").textContent = fmt(DIV_TOTAL) + "원";
+  document.getElementById("heroRefDate").textContent = `실시간 시세 · 환율 ${s.fx.toLocaleString("ko-KR")}원 · 배당 제외 순수 평가수익`;
+
+  // Fill editor inputs
+  document.getElementById("inKschdQty").value = s.kschdQty;
+  document.getElementById("inSchdQty").value = s.schdQty;
+  document.getElementById("inTqqqQty").value = s.tqqqQty;
+  document.getElementById("inPrincipal").value = s.principal;
+
+  // Holdings
+  const kPrevPx = liveQuotes.kschdPrev || s.kschdPx;
+  const sPrevPx = liveQuotes.schdPrev || s.schdPx;
+  const tPrevPx = liveQuotes.tqqqPrev || s.tqqqPx;
+  const fxPrev = liveQuotes.fxPrev || s.fx;
+
+  const items = [
+    {
+      name: "K-SCHD",
+      sub: `TIGER 미국배당다우존스 · ${fmt(s.kschdQty)}주`,
+      px: `${fmt(s.kschdPx)}원`,
+      pxCompare: `${fmt(kPrevPx)}원 → ${fmt(s.kschdPx)}원`,
+      val: kschdVal,
+      dayDiff: kschdVal - kschdPrevVal,
+      dayPct: kschdPrevVal > 0 ? ((kschdVal - kschdPrevVal) / kschdPrevVal) * 100 : 0,
+      color: "var(--kschd)"
+    },
+    {
+      name: "SCHD",
+      sub: `미국 직투 · ${fmt(s.schdQty)}주`,
+      px: `$${s.schdPx.toFixed(2)}`,
+      pxCompare: `$${sPrevPx.toFixed(2)} → $${s.schdPx.toFixed(2)}`,
+      val: schdVal,
+      dayDiff: schdVal - schdPrevVal,
+      dayPct: schdPrevVal > 0 ? ((schdVal - schdPrevVal) / schdPrevVal) * 100 : 0,
+      color: "var(--schd)"
+    },
+    {
+      name: "TQQQ",
+      sub: `레버리지 · ${fmt(s.tqqqQty)}주`,
+      px: `$${s.tqqqPx.toFixed(2)}`,
+      pxCompare: `$${tPrevPx.toFixed(2)} → $${s.tqqqPx.toFixed(2)}`,
+      val: tqqqVal,
+      dayDiff: tqqqVal - tqqqPrevVal,
+      dayPct: tqqqPrevVal > 0 ? ((tqqqVal - tqqqPrevVal) / tqqqPrevVal) * 100 : 0,
+      color: "var(--tqqq)"
+    }
+  ];
+
+  const listEl = document.getElementById("stockList");
+  listEl.innerHTML = items.map(it => {
+    const share = totalVal > 0 ? (it.val / totalVal) * 100 : 0;
+    return `
+      <button type="button" class="stock-row" onclick="openEditor()">
+        <div class="stock-left">
+          <span class="dot" style="background:${it.color};"></span>
+          <div>
+            <div class="stock-name">${it.name}</div>
+            <div class="stock-meta">${it.sub} · ${it.px}</div>
+          </div>
+        </div>
+        <div class="stock-right">
+          <div class="stock-val">${fmt(it.val)}원</div>
+          <div class="stock-pct">${share.toFixed(1)}%</div>
+        </div>
+      </button>
+    `;
+  }).join("");
+
+  // Daily Performance section (below Allocation & Rebalancing)
+  const dayColorTotal = dayProfit >= 0 ? "var(--up)" : "var(--down)";
+  document.getElementById("dailySummaryBox").innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;">
+      <span style="font-size:13px;font-weight:600;color:var(--ink);">전체 일간 수익</span>
+      <span style="font-size:18px;font-weight:700;color:${dayColorTotal};font-variant-numeric:tabular-nums;">
+        ${fmtSign(dayProfit)}원 (${dayPct >= 0 ? "+" : ""}${dayPct.toFixed(2)}%)
+      </span>
+    </div>
+    <div class="quiet" style="font-size:12px;margin-top:4px;font-variant-numeric:tabular-nums;">
+      전 영업일 ${fmt(prevTotalVal)}원 → 현재 ${fmt(totalVal)}원
+    </div>
+  `;
+
+  document.getElementById("dailyStockList").innerHTML = items.map(it => {
+    const dc = it.dayDiff >= 0 ? "var(--up)" : "var(--down)";
+    return `
+      <div class="stock-row" style="cursor:default;">
+        <div class="stock-left">
+          <span class="dot" style="background:${it.color};"></span>
+          <div>
+            <div class="stock-name">${it.name}</div>
+            <div class="stock-meta">${it.pxCompare}</div>
+          </div>
+        </div>
+        <div class="stock-right">
+          <div class="stock-val" style="color:${dc};">${fmtSign(it.dayDiff)}원</div>
+          <div class="stock-pct" style="color:${dc};font-weight:600;">${it.dayPct >= 0 ? "+" : ""}${it.dayPct.toFixed(2)}%</div>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  const fxDiff = s.fx - fxPrev;
+  const fxPct = fxPrev > 0 ? (fxDiff / fxPrev) * 100 : 0;
+  document.getElementById("dailyFxLine").textContent =
+    `환율 ${fxPrev.toLocaleString("ko-KR")}원 → ${s.fx.toLocaleString("ko-KR")}원 (${fxDiff >= 0 ? "+" : ""}${fxDiff.toFixed(2)}원, ${fxPct >= 0 ? "+" : ""}${fxPct.toFixed(2)}%)`;
+
+  // Allocation & Rebalancing (85% dividend / 15% TQQQ)
+  const kPct = totalVal > 0 ? (kschdVal / totalVal) * 100 : 0;
+  const sPct = totalVal > 0 ? (schdVal / totalVal) * 100 : 0;
+  const tPct = totalVal > 0 ? (tqqqVal / totalVal) * 100 : 0;
+  const divGroupVal = kschdVal + schdVal;
+  const divGroupPct = kPct + sPct;
+  const targetDivVal = totalVal * 0.85;
+  const diff = targetDivVal - divGroupVal; // positive means need more SCHD, less TQQQ
+
+  document.getElementById("segKschd").style.width = kPct.toFixed(2) + "%";
+  document.getElementById("segSchd").style.width = sPct.toFixed(2) + "%";
+  document.getElementById("segTqqq").style.width = tPct.toFixed(2) + "%";
+
+  document.getElementById("allocLegend").innerHTML = `
+    <span class="dot-row"><span class="dot" style="background:var(--kschd)"></span>K-SCHD ${kPct.toFixed(1)}%</span>
+    <span class="dot-row"><span class="dot" style="background:var(--schd)"></span>SCHD ${sPct.toFixed(1)}%</span>
+    <span class="dot-row"><span class="dot" style="background:var(--tqqq)"></span>TQQQ ${tPct.toFixed(1)}%</span>
+  `;
+
+  const rebalEl = document.getElementById("rebalBox");
+  if (Math.abs(diff) < 50000) {
+    rebalEl.innerHTML = `<span>현재 배당 ${divGroupPct.toFixed(1)}% · TQQQ ${tPct.toFixed(1)}%</span><strong style="color:var(--ok)">목표 비중과 거의 일치</strong>`;
+  } else if (diff > 0) {
+    rebalEl.innerHTML = `<span>배당 ${divGroupPct.toFixed(1)}% (목표 85%)</span><span class="up-txt">SCHD군 +${fmtShort(diff)}원 부족</span>`;
+  } else {
+    rebalEl.innerHTML = `<span>TQQQ ${tPct.toFixed(1)}% (목표 15%)</span><span class="down-txt">배당군 +${fmtShort(-diff)}원 초과</span>`;
+  }
+
+  renderChart(totalVal, s.principal);
+  renderYearlySummary(totalVal, s.principal);
+}
+
+function renderYearlySummary(liveTotal, livePrincipal) {
+  const years = [
+    { key: "24", label: "2024년", note: "23년 말 2,000만 포함" },
+    { key: "25", label: "2025년", note: "연간 순투자 반영" },
+    { key: "26", label: "2026년 (현재)", note: "실시간 시세 기준" }
+  ];
+
+  const rows = [];
+  let prevEval = 0;
+  let prevPrin = 0;
+
+  years.forEach((y, idx) => {
+    let endEval = 0;
+    let endPrin = 0;
+    if (y.key === "26") {
+      endEval = Math.round(liveTotal);
+      endPrin = Math.round(livePrincipal);
+    } else {
+      let lastIdx = -1;
+      EVAL_SERIES.forEach((pt, i) => { if (pt[0].startsWith(y.key + ".")) lastIdx = i; });
+      endEval = lastIdx >= 0 ? EVAL_SERIES[lastIdx][1] : 0;
+      endPrin = lastIdx >= 0 ? CUM_PRINCIPAL_SERIES[lastIdx] : 0;
+    }
+
+    const yearInv = y.key === "24"
+      ? endPrin
+      : endPrin - prevPrin;
+    const cumProfit = endEval - endPrin;
+    const cumPct = endPrin > 0 ? (cumProfit / endPrin) * 100 : 0;
+
+    const yearProfit = idx === 0
+      ? cumProfit
+      : (endEval - prevEval) - yearInv;
+    const yearBase = idx === 0
+      ? endPrin
+      : (prevEval + Math.max(0, yearInv));
+    const yearPct = yearBase > 0 ? (yearProfit / yearBase) * 100 : 0;
+
+    const yearDiv = DIV_EVENTS
+      .filter(d => d[0].startsWith(y.key + "."))
+      .reduce((acc, d) => acc + d[4], 0);
+
+    rows.push({
+      label: y.label,
+      note: y.note,
+      endEval,
+      endPrin,
+      yearInv,
+      cumProfit,
+      cumPct,
+      yearProfit,
+      yearPct,
+      yearDiv
+    });
+
+    prevEval = endEval;
+    prevPrin = endPrin;
+  });
+
+  const el = document.getElementById("yearlyList");
+  el.innerHTML = rows.slice().reverse().map(r => {
+    const yc = r.yearProfit >= 0 ? "var(--up)" : "var(--down)";
+    const cc = r.cumProfit >= 0 ? "var(--up)" : "var(--down)";
+    return `
+      <div style="background:var(--fill);border-radius:14px;padding:13px 14px;">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px;">
+          <div>
+            <strong style="font-size:15px;">${r.label}</strong>
+            <span class="quiet" style="font-size:11px;margin-left:6px;">${r.note}</span>
+          </div>
+          <span style="font-size:15px;font-weight:700;color:${yc};font-variant-numeric:tabular-nums;">
+            ${fmtSign(r.yearProfit)}원 (${r.yearPct >= 0 ? "+" : ""}${r.yearPct.toFixed(1)}%)
+          </span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;font-size:12px;">
+          <div>
+            <div class="quiet">평가금액</div>
+            <div style="font-weight:600;font-variant-numeric:tabular-nums;">${fmt(r.endEval)}원</div>
+          </div>
+          <div>
+            <div class="quiet">누적 투자원금</div>
+            <div style="font-weight:600;font-variant-numeric:tabular-nums;">${fmt(r.endPrin)}원</div>
+          </div>
+          <div>
+            <div class="quiet">해당 연도 순투자</div>
+            <div style="font-weight:600;font-variant-numeric:tabular-nums;">${fmtSign(r.yearInv)}원</div>
+          </div>
+          <div>
+            <div class="quiet">누적 수익 (수익률)</div>
+            <div style="font-weight:600;color:${cc};font-variant-numeric:tabular-nums;">${fmtSign(r.cumProfit)}원 (${r.cumPct >= 0 ? "+" : ""}${r.cumPct.toFixed(1)}%)</div>
+          </div>
+        </div>
+        <div class="quiet" style="font-size:11px;margin-top:8px;padding-top:7px;border-top:1px solid var(--line);display:flex;justify-content:space-between;">
+          <span>해당 연도 세전 배당금</span>
+          <strong style="color:var(--text);font-variant-numeric:tabular-nums;">${fmt(r.yearDiv)}원</strong>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function groupSeries(items, prinItems, mode) {
+  // items: [[ym, val], ...], prinItems: [pVal, ...] or null
+  // mode: 0=year, 1=half, 2=quarter, 3=month
+  if (mode === 3) {
+    return {
+      series: items,
+      prin: prinItems
+    };
+  }
+  const bucketKey = ym => {
+    const [yy, mmStr] = ym.split(".");
+    const mm = Number(mmStr);
+    if (mode === 0) return `20${yy}년`;
+    if (mode === 1) return `${yy}.${mm <= 6 ? "상" : "하"}`;
+    const q = Math.ceil(mm / 3);
+    return `${yy}.${q}Q`;
+  };
+  const map = new Map();
+  items.forEach(([ym, v], i) => {
+    const k = bucketKey(ym);
+    if (prinItems) {
+      // snapshot series: keep latest point in bucket
+      map.set(k, { label: k, val: v, prin: prinItems[i] });
+    } else {
+      // flow series: sum values in bucket
+      const prev = map.get(k);
+      map.set(k, { label: k, val: (prev ? prev.val : 0) + v, prin: null });
+    }
+  });
+  const arr = Array.from(map.values());
+  return {
+    series: arr.map(x => [x.label, x.val]),
+    prin: prinItems ? arr.map(x => x.prin) : null
+  };
+}
+
+function renderChart(liveTotal, livePrincipal) {
+  const box = document.getElementById("chartBox");
+  const divList = document.getElementById("divList");
+  const readout = document.getElementById("chartReadout");
+  const legend = document.getElementById("chartLegend");
+  document.getElementById("granLabel").textContent = GRAN_NAMES[granLevel];
+
+  let series = [];
+  let principalLine = null;
+  if (activeTab === "eval") {
+    const baseEval = granLevel === 4 ? DAILY_EVAL : EVAL_SERIES;
+    const basePrin = granLevel === 4 ? DAILY_PRIN : CUM_PRINCIPAL_SERIES;
+    const fullEval = [...baseEval, [granLevel === 4 ? "26.12.18" : "26.12", Math.round(liveTotal)]];
+    const fullPrin = [...basePrin, Math.round(livePrincipal)];
+    let filteredEval = [];
+    let filteredPrin = [];
+    fullEval.forEach((pt, i) => {
+      if (activeYear === "all" || pt[0].startsWith(activeYear + ".")) {
+        filteredEval.push(pt);
+        filteredPrin.push(fullPrin[i]);
+      }
+    });
+    const grouped = granLevel === 4
+      ? { series: filteredEval, prin: filteredPrin }
+      : groupSeries(filteredEval, filteredPrin, granLevel);
+    series = grouped.series;
+    principalLine = grouped.prin;
+    if (granLevel >= 3 && activeYear !== "24" && activeYear !== "25" && series.length) {
+      series[series.length - 1] = ["현재", series[series.length - 1][1]];
+    }
+    divList.style.display = "none";
+    legend.style.display = "flex";
+    legend.innerHTML = `
+      <span class="dot-row"><span class="dot" style="background:var(--schd)"></span>평가액</span>
+      <span class="dot-row"><span class="dot" style="background:var(--tqqq)"></span>누적 투자 원금</span>
+    `;
+  } else if (activeTab === "invest") {
+    const baseInv = granLevel === 4 ? DAILY_INV : INV_SERIES;
+    const filtered = activeYear === "all"
+      ? baseInv
+      : baseInv.filter(([ym]) => ym.startsWith(activeYear + "."));
+    series = granLevel === 4 ? filtered : groupSeries(filtered, null, granLevel).series;
+    divList.style.display = "none";
+    legend.style.display = "none";
+  } else {
+    const baseDiv = granLevel === 4
+      ? DIV_EVENTS.map(d => [d[1].slice(2).replace(/-/g, "."), d[4]])
+      : MONTHLY_DIVS;
+    const filtered = activeYear === "all"
+      ? baseDiv
+      : baseDiv.filter(([ym]) => ym.startsWith(activeYear + "."));
+    series = granLevel === 4 ? filtered : groupSeries(filtered, null, granLevel).series;
+    const filteredEvents = activeYear === "all"
+      ? DIV_EVENTS
+      : DIV_EVENTS.filter(d => d[0].startsWith(activeYear + "."));
+    divList.style.display = "flex";
+    legend.style.display = "none";
+    divList.innerHTML = [...filteredEvents].reverse().map(d => `
+      <div class="div-row">
+        <span>${d[1]} <span class="sec-sub">${d[2]} · ${d[3]}</span></span>
+        <strong>${fmt(d[4])}원</strong>
+      </div>
+    `).join("");
+  }
+
+  const idx = selectedIdx !== null && selectedIdx < series.length ? selectedIdx : series.length - 1;
+  const cur = series[idx];
+  if (activeTab === "eval") {
+    const pVal = principalLine[idx];
+    const diff = cur[1] - pVal;
+    readout.innerHTML = `
+      <span>${cur[0]} · 평가 ${fmtShort(cur[1])} / 원금 ${fmtShort(pVal)}</span>
+      <strong class="${diff >= 0 ? 'up-txt' : 'down-txt'}">${fmtSign(diff)}원</strong>
+    `;
+  } else if (activeTab === "invest") {
+    readout.innerHTML = `<span>${cur[0]} 순투자</span><strong class="${cur[1] >= 0 ? 'up-txt' : 'down-txt'}">${fmtSign(cur[1])}원</strong>`;
+  } else {
+    readout.innerHTML = `<span>${cur[0]} 배당 합계 (세전)</span><strong>${fmt(cur[1])}원</strong>`;
+  }
+
+  const W = 360, H = 265, padL = 42, padR = 4, padB = 22, padT = 10;
+  const plotW = W - padL - padR;
+  const plotH = H - padB - padT;
+  const vals = principalLine ? [...series.map(x => x[1]), ...principalLine] : series.map(x => x[1]);
+  const rawMax = Math.max(...vals, 1);
+  const rawMin = Math.min(...vals, 0);
+
+  // Compute clean round Y-axis step
+  const rawSpan = rawMax - rawMin || 1;
+  const pow10 = Math.pow(10, Math.floor(Math.log10(rawSpan / 4)));
+  const candidates = [1, 2, 2.5, 5, 10].map(m => m * pow10);
+  const tickStep = candidates.find(s => rawSpan / s <= 5.5) || candidates[candidates.length - 1];
+  const minV = rawMin < 0 ? Math.floor(rawMin / tickStep) * tickStep : 0;
+  const maxV = Math.ceil(rawMax / tickStep) * tickStep;
+  const span = maxV - minV || 1;
+
+  const yOf = v => padT + ((maxV - v) / span) * plotH;
+  const zeroY = yOf(0);
+  const step = plotW / series.length;
+  const barW = Math.max(2.5, step * 0.66);
+
+  const fmtAxis = v => {
+    if (v === 0) return "0";
+    const abs = Math.abs(v);
+    const sign = v < 0 ? "-" : "";
+    if (abs >= 1e8) {
+      const uk = abs / 1e8;
+      return sign + (Number.isInteger(uk) ? uk : uk.toFixed(1).replace(/\.0$/, "")) + "억";
+    }
+    if (abs >= 1e4) {
+      return sign + Math.round(abs / 1e4).toLocaleString("ko-KR") + "만";
+    }
+    return fmt(v);
+  };
+
+  let grid = "";
+  for (let t = minV; t <= maxV + tickStep * 0.01; t += tickStep) {
+    const ty = yOf(t);
+    grid += `<line x1="${padL}" y1="${ty.toFixed(1)}" x2="${W - padR}" y2="${ty.toFixed(1)}" stroke="var(--fill)" stroke-width="1" />`;
+    grid += `<text x="${padL - 5}" y="${(ty + 3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--quiet)">${fmtAxis(Math.round(t))}</text>`;
+  }
+
+  let bars = "";
+  let pts = [];
+  series.forEach((pt, i) => {
+    const v = pt[1];
+    const y = yOf(v);
+    const top = Math.min(y, zeroY);
+    const h = Math.max(3, Math.abs(zeroY - y));
+    const x = padL + i * step + (step - barW) / 2;
+    const cx = x + barW / 2;
+    const isSel = i === idx;
+    let fill = isSel ? "var(--key)" : "var(--schd)";
+    if (activeTab === "invest" && v < 0) fill = isSel ? "var(--down)" : "var(--faint)";
+    if (activeTab === "div") fill = isSel ? "var(--key)" : "var(--kschd)";
+    const opacity = isSel ? "1" : "0.42";
+    bars += `<rect x="${x.toFixed(1)}" y="${top.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${fill}" opacity="${opacity}" data-i="${i}" style="cursor:pointer" />`;
+    if (principalLine) {
+      const py = yOf(principalLine[i]);
+      pts.push(`${cx.toFixed(1)},${py.toFixed(1)}`);
+    }
+    if (i === 0 || i === Math.floor(series.length / 2) || i === series.length - 1) {
+      bars += `<text x="${cx.toFixed(1)}" y="${H - 4}" text-anchor="middle" font-size="10" fill="var(--quiet)">${pt[0]}</text>`;
+    }
+  });
+
+  let overlay = "";
+  if (principalLine && pts.length) {
+    const selPt = pts[idx].split(",");
+    overlay = `
+      <polyline fill="none" stroke="var(--tqqq)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" points="${pts.join(" ")}" style="pointer-events:none" />
+      <circle cx="${selPt[0]}" cy="${selPt[1]}" r="4" fill="var(--tqqq)" stroke="var(--card)" stroke-width="1.5" style="pointer-events:none" />
+    `;
+  }
+
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${grid}${bars}${overlay}</svg>`;
+  box._seriesLen = series.length;
+  box._liveTotal = liveTotal;
+  box._livePrincipal = livePrincipal;
+  if (!box._scrubBound) {
+    box._scrubBound = true;
+    let scrubbing = false;
+    const pickAtClientX = clientX => {
+      const rect = box.getBoundingClientRect();
+      if (!rect.width || !box._seriesLen) return;
+      const leftPadPx = rect.width * (padL / W);
+      const rightPadPx = rect.width * (padR / W);
+      const plotPx = Math.max(1, rect.width - leftPadPx - rightPadPx);
+      const rel = Math.max(0, Math.min(0.9999, (clientX - rect.left - leftPadPx) / plotPx));
+      const nextIdx = Math.floor(rel * box._seriesLen);
+      if (nextIdx !== selectedIdx) {
+        selectedIdx = nextIdx;
+        renderChart(box._liveTotal, box._livePrincipal);
+      }
+    };
+    box.addEventListener("pointerdown", e => {
+      scrubbing = true;
+      if (box.setPointerCapture) {
+        try { box.setPointerCapture(e.pointerId); } catch (_) {}
+      }
+      pickAtClientX(e.clientX);
+    });
+    box.addEventListener("pointermove", e => {
+      if (!scrubbing) return;
+      pickAtClientX(e.clientX);
+    });
+    box.addEventListener("pointerup", () => { scrubbing = false; });
+    box.addEventListener("pointercancel", () => { scrubbing = false; });
+    box.addEventListener("touchstart", e => {
+      if (e.touches.length) pickAtClientX(e.touches[0].clientX);
+    }, { passive: true });
+    box.addEventListener("touchmove", e => {
+      if (e.touches.length) pickAtClientX(e.touches[0].clientX);
+    }, { passive: true });
+  }
+}
+
+function openEditor() {
+  const panel = document.getElementById("editorPanel");
+  panel.classList.toggle("open");
+}
+
+document.getElementById("toggleEditBtn").addEventListener("click", openEditor);
+
+document.getElementById("saveBtn").addEventListener("click", () => {
+  const map = {
+    kschdQty: "inKschdQty",
+    schdQty: "inSchdQty",
+    tqqqQty: "inTqqqQty",
+    principal: "inPrincipal"
+  };
+  for (const [k, id] of Object.entries(map)) {
+    const val = document.getElementById(id).value;
+    if (val !== "" && !isNaN(Number(val))) {
+      localStorage.setItem("inv_" + k, String(Number(val)));
+    }
+  }
+  document.getElementById("editorPanel").classList.remove("open");
+  render();
+});
+
+async function refreshQuotes(manual, endpoint = "api/quotes") {
+  const btn = document.getElementById("refreshBtn");
+  if (manual && btn) btn.style.opacity = "0.6";
+  try {
+    const res = await fetch(endpoint);
+    if (res.ok) {
+      const data = await res.json();
+      for (const k of QUOTE_KEYS) {
+        if (typeof data[k] === "number" && data[k] > 0) {
+          liveQuotes[k] = data[k];
+        }
+      }
+      render();
+    }
+  } catch (e) {
+  } finally {
+    if (manual && btn) btn.style.opacity = "1";
+  }
+}
+
+document.getElementById("refreshBtn").addEventListener("click", () => refreshQuotes(true));
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") refreshQuotes(false);
+});
+
+document.getElementById("resetBtn").addEventListener("click", () => {
+  for (const k of KEYS) localStorage.removeItem("inv_" + k);
+  document.getElementById("editorPanel").classList.remove("open");
+  render();
+});
+
+document.getElementById("granRange").addEventListener("input", e => {
+  granLevel = Number(e.target.value);
+  selectedIdx = null;
+  render();
+});
+
+document.querySelectorAll("#yearFilter [data-year]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#yearFilter [data-year]").forEach(b => {
+      b.style.background = "var(--fill)";
+      b.style.color = "var(--quiet)";
+    });
+    btn.style.background = "var(--key)";
+    btn.style.color = "var(--on-key)";
+    activeYear = btn.getAttribute("data-year");
+    selectedIdx = null;
+    render();
+  });
+});
+
+document.querySelectorAll(".seg-btn[data-tab]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".seg-btn[data-tab]").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    activeTab = btn.getAttribute("data-tab");
+    selectedIdx = null;
+    render();
+  });
+});
+
+render();
+refreshQuotes(false, "api/load");
+</script>
+</body>
+</html>
