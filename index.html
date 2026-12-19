@@ -658,7 +658,7 @@ if (window.initialData && typeof window.initialData === "object") {
   }
 }
 
-const DAILY_EVAL = [
+let DAILY_EVAL = [
   ["24.01.02", 21733760], ["24.01.03", 25876625], ["24.01.04", 27629920], ["24.01.05", 29770020],
   ["24.01.08", 30773190], ["24.01.22", 32658240], ["24.01.29", 34428166], ["24.02.01", 33900483],
   ["24.02.02", 34221964], ["24.02.07", 34331077], ["24.02.14", 34363707], ["24.02.20", 34808188],
@@ -678,7 +678,7 @@ const DAILY_EVAL = [
   ["26.10.01", 240868830], ["26.10.21", 244131495], ["26.10.26", 246499207], ["26.11.20", 228588638]
 ];
 
-const DAILY_PRIN = [
+let DAILY_PRIN = [
   23621085, 27580044, 29638528, 30695838, 31703136, 32791354, 32872701, 33029281,
   33111301, 33275892, 33358153, 33501781, 41676218, 42381618, 43655040, 45411514,
   45855159, 47770159, 48466396, 50523780, 51451780, 76451780, 76856625, 77311630,
@@ -690,7 +690,7 @@ const DAILY_PRIN = [
   179759876, 180877716, 180977716, 181508416
 ];
 
-const DAILY_INV = [
+let DAILY_INV = [
   ["23.12.18", 16000000], ["23.12.20", 4000000], ["24.01.02", 3621085], ["24.01.03", 3958959],
   ["24.01.04", 2058484], ["24.01.05", 1057310], ["24.01.08", 1007298], ["24.01.22", 1088218],
   ["24.01.29", 81347], ["24.02.01", 156580], ["24.02.02", 82020], ["24.02.05", 88120],
@@ -711,14 +711,14 @@ const DAILY_INV = [
   ["26.10.21", 1117840], ["26.10.26", 100000], ["26.11.20", 530700]
 ];
 
-const CUM_PRINCIPAL_SERIES = [
+let CUM_PRINCIPAL_SERIES = [
   32872701, 42381618, 43655040, 45411514, 45855159, 48466396, 76451780, 77311630,
   77655691, 78253540, 105276713, 107825064, 120131519, 120945454, 122839609, 123467809,
   123769009, 124966639, 126825640, 127479570, 128648995, 130422607, 132273487, 135321137,
   136102565, 137416003, 124090138, 127948433, 178879071, 179659876, 180977716, 181508416
 ];
 
-const EVAL_SERIES = [
+let EVAL_SERIES = [
   ["24.01", 34428166], ["24.02", 43453342], ["24.03", 46582940], ["24.04", 46084563],
   ["24.05", 50602135], ["24.06", 54474672], ["24.07", 55259969], ["24.08", 67001399],
   ["24.09", 68634189], ["24.10", 91151968], ["24.11", 114039624], ["24.12", 125771966],
@@ -729,7 +729,7 @@ const EVAL_SERIES = [
   ["26.08", 250957014], ["26.09", 248911981], ["26.10", 246499207], ["26.11", 228588638]
 ];
 
-const INV_SERIES = [
+let INV_SERIES = [
   ["23.12", 20000000], ["24.01", 12872701], ["24.02", 9508917], ["24.03", 1273422],
   ["24.04", 1756474], ["24.05", 443645], ["24.06", 2611237], ["24.07", 27985384],
   ["24.08", 859850], ["24.09", 344061], ["24.10", 597849], ["24.11", 27023173],
@@ -812,6 +812,39 @@ function getState() {
     s[k] = v !== null && v !== "" && !isNaN(Number(v)) ? Number(v) : DEFAULTS[k];
   }
   return s;
+}
+
+const isPairSeries = arr => Array.isArray(arr) && arr.length > 0 &&
+  arr.every(pt => Array.isArray(pt) && pt.length >= 2 && typeof pt[0] === "string" && typeof pt[1] === "number" && isFinite(pt[1]));
+const isNumSeries = arr => Array.isArray(arr) && arr.length > 0 &&
+  arr.every(v => typeof v === "number" && isFinite(v));
+
+// /api/load · /api/quotes가 돌려준 구글 드라이브 시트 데이터를 화면 데이터에 반영합니다.
+function applyPortfolio(portfolio) {
+  if (!portfolio || typeof portfolio !== "object") return false;
+  let applied = false;
+  const qty = (key) => {
+    const v = portfolio[key];
+    if (typeof v === "number" && isFinite(v)) {
+      DEFAULTS[key] = Math.round(v);
+      applied = true;
+    }
+  };
+  qty("kschdQty");
+  qty("schdQty");
+  qty("tqqqQty");
+  if (typeof portfolio.totalPrincipal === "number" && isFinite(portfolio.totalPrincipal)) {
+    DEFAULTS.principal = Math.round(portfolio.totalPrincipal);
+    applied = true;
+  }
+  if (isPairSeries(portfolio.DAILY_EVAL)) { DAILY_EVAL = portfolio.DAILY_EVAL; applied = true; }
+  if (isNumSeries(portfolio.DAILY_PRIN)) { DAILY_PRIN = portfolio.DAILY_PRIN; applied = true; }
+  if (isPairSeries(portfolio.DAILY_INV)) { DAILY_INV = portfolio.DAILY_INV; applied = true; }
+  if (isNumSeries(portfolio.CUM_PRINCIPAL_SERIES)) { CUM_PRINCIPAL_SERIES = portfolio.CUM_PRINCIPAL_SERIES; applied = true; }
+  if (isPairSeries(portfolio.EVAL_SERIES)) { EVAL_SERIES = portfolio.EVAL_SERIES; applied = true; }
+  if (isPairSeries(portfolio.INV_SERIES)) { INV_SERIES = portfolio.INV_SERIES; applied = true; }
+  if (applied) selectedIdx = null;
+  return applied;
 }
 
 const fmt = n => Math.round(n).toLocaleString("ko-KR");
@@ -1361,6 +1394,7 @@ async function refreshQuotes(manual, endpoint = "api/quotes") {
           liveQuotes[k] = data[k];
         }
       }
+      if (data.portfolio) applyPortfolio(data.portfolio);
       render();
     }
   } catch (e) {
@@ -1409,6 +1443,10 @@ document.querySelectorAll(".seg-btn[data-tab]").forEach(btn => {
     render();
   });
 });
+
+if (window.initialData && typeof window.initialData === "object" && window.initialData.portfolio) {
+  applyPortfolio(window.initialData.portfolio);
+}
 
 render();
 refreshQuotes(false, "api/load");

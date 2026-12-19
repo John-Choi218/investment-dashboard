@@ -56,7 +56,7 @@ function fakeFetch({ fail = false } = {}) {
 
 const EXPECTED_HEADERS = {
   'Content-Type': 'application/json; charset=utf-8',
-  'Cache-Control': 'public, max-age=15',
+  'Cache-Control': 'public, max-age=5',
 };
 
 for (const [name, mod] of [

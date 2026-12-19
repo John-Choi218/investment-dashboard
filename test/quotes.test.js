@@ -163,7 +163,7 @@ test('/api/load and /api/quotes return 200 valid quote JSON with cache header', 
     await withFetch(fakeFetch(LIVE_FIXTURE), async () => {
       const res = await call(handler, { method: 'GET' });
       assert.equal(res.statusCode, 200);
-      assert.equal(res.headers['cache-control'], 'public, s-maxage=15, stale-while-revalidate=30');
+      assert.equal(res.headers['cache-control'], 'public, s-maxage=5, stale-while-revalidate=10');
       assert.deepEqual(Object.keys(res.body).sort(), Object.keys(DEFAULTS).sort());
       assert.deepEqual(res.body, {
         kschdPx: 14405,

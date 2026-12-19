@@ -1,10 +1,11 @@
 'use strict';
 
 const quotesLib = require('../../lib/quotes');
+const sheetLib = require('../../lib/sheet');
 
 const HEADERS = {
   'Content-Type': 'application/json; charset=utf-8',
-  'Cache-Control': 'public, max-age=15',
+  'Cache-Control': 'public, max-age=5',
 };
 
 exports.handler = async (event, context) => {
@@ -18,7 +19,11 @@ exports.handler = async (event, context) => {
   }
 
   try {
-    const payload = await quotesLib.fetchQuotesPayload();
+    const [quotes, portfolio] = await Promise.all([
+      quotesLib.fetchQuotesPayload(),
+      sheetLib.fetchSheetPortfolio(process.env.DRIVE_FILE_ID),
+    ]);
+    const payload = portfolio ? { ...quotes, portfolio } : quotes;
     return {
       statusCode: 200,
       headers: HEADERS,
