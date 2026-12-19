@@ -52,7 +52,7 @@ investment-dashboard-web/
 
 환경 변수 `DRIVE_FILE_ID`가 있으면 두 API 모두 시세와 함께 최신 `investment.xlsx`의 포트폴리오를 내려줍니다.
 
-- 다운로드 주소: `https://drive.google.com/uc?export=download&id=${DRIVE_FILE_ID}` (약 4초 타임아웃, 리다이렉트 따라감)
+- 다운로드 주소: `https://drive.google.com/uc?export=download&id=${DRIVE_FILE_ID}` (약 8초 타임아웃, 리다이렉트 따라감)
 - 파싱: Node 내장 `zlib`로 ZIP(중앙 디렉터리)을 읽고 `xl/workbook.xml`·`xl/_rels/workbook.xml.rels`·`xl/sharedStrings.xml`·`investment` 시트 XML에서 값을 추출합니다. npm 패키지는 쓰지 않습니다.
 - 응답 필드(`portfolio`): `kschdQty`(G202), `schdQty`(G203), `tqqqQty`(G204), `totalPrincipal`(A2), `DAILY_INV`, `INV_SERIES`, `DAILY_PRIN`, `CUM_PRINCIPAL_SERIES`, `DAILY_EVAL`, `EVAL_SERIES`
 - `DRIVE_FILE_ID`가 없거나, 파일이 공개되지 않았거나, 다운로드·파싱에 실패하면 `portfolio` 없이 기존 시세 JSON만 반환하고 화면은 `index.html`에 내장된 기본값으로 폴백합니다.
