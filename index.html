@@ -859,27 +859,14 @@ function buildCsvSeries(rows) {
 
 function extractCsvHoldings(rows) {
   const legs = { "K-SCHD": "kschdQty", "SCHD": "schdQty", "TQQQ": "tqqqQty" };
-  const found = { kschdQty: null, schdQty: null, tqqqQty: null };
-  const legOf = (row) => String((row && row[12]) || "").trim().toUpperCase();
-
-  // 엑셀 원본 G202:G204(현재 보유 블록)와 같은 위치를 먼저 확인합니다.
-  const fixed = [[201, "K-SCHD"], [202, "SCHD"], [203, "TQQQ"]];
-  if (rows.length > 203) {
-    let ok = true;
-    for (const [r, leg] of fixed) {
-      const row = rows[r] || [];
-      const qty = parseSheetNumber(row[6]);
-      if (legOf(row) !== leg || qty === null) { ok = false; break; }
-      found[legs[leg]] = qty;
-    }
-    if (ok) return found;
-  }
-
-  // 행 위치가 바뀌었으면 시트 아래에서부터 종목별 최신 수량을 찾습니다.
   const latest = { kschdQty: null, schdQty: null, tqqqQty: null };
+
+  // 시트 맨 아래 행에서부터 거꾸로 올라가며 종목별 최신 수량을 찾습니다.
+  // 사용자가 시트 아래에 현재 보유 블록을 추가해 행 위치가 바뀌어도 항상 최신 값을 읽습니다.
   for (let r = rows.length - 1; r >= 4; r--) {
     const row = rows[r] || [];
-    const key = legs[legOf(row)];
+    const leg = String(row[12] || "").trim().toUpperCase();
+    const key = legs[leg];
     if (!key || latest[key] !== null) continue;
     const qty = parseSheetNumber(row[6]);
     if (qty !== null) latest[key] = qty;

@@ -14,8 +14,8 @@ const startIdx = html.indexOf(START);
 const endIdx = html.indexOf(END);
 if (startIdx < 0 || endIdx < 0) throw new Error('CSV parser block markers not found in index.html');
 const parserCode = html.slice(startIdx, endIdx);
-const { parseCsv, parseSheetNumber, parsePublishedCsv } = new Function(
-  `${parserCode}; return { parseCsv, parseSheetNumber, parsePublishedCsv };`
+const { parseCsv, parseSheetNumber, parsePublishedCsv, extractCsvHoldings } = new Function(
+  `${parserCode}; return { parseCsv, parseSheetNumber, parsePublishedCsv, extractCsvHoldings };`
 )();
 
 function findLatestCsv() {
@@ -150,6 +150,40 @@ test('parsePublishedCsv: falls back to scanning the bottom holding block when ro
   assert.equal(payload.portfolio.tqqqQty, 333);
   assert.equal(payload.portfolio.totalPrincipal, 500);
   assert.equal(payload.kschdPx, undefined);
+});
+
+test('extractCsvHoldings: newest holding block at the bottom wins over G202:G204 fixed rows', () => {
+  const rows = [];
+  for (let i = 0; i < 213; i++) rows.push(blankRow());
+
+  rows[0][13] = '14405'; rows[0][14] = '34.19'; rows[0][15] = '53.88'; rows[0][16] = '1345.54';
+  rows[1][0] = ' ₩ 1,000,000 ';
+  rows[3][0] = '날짜';
+  // 5행: 날짜 기록 1건 (시계열 최소 요건)
+  rows[4][0] = '2026'; rows[4][1] = '12'; rows[4][2] = '21';
+  rows[4][3] = ' ₩ 733,561 '; rows[4][6] = '7221'; rows[4][7] = ' ₩ 104,451,765 '; rows[4][12] = 'K-SCHD';
+  rows[5][6] = '2052'; rows[5][7] = ' ₩ 93,561,063 '; rows[5][12] = 'SCHD';
+  rows[6][6] = '537'; rows[6][7] = ' ₩ 39,328,662 '; rows[6][12] = 'TQQQ';
+  // 202~204행: 예전 현재 보유 블록 (SCHD 2,052주)
+  rows[201][6] = '7221'; rows[201][12] = 'K-SCHD';
+  rows[202][6] = '2052'; rows[202][12] = 'SCHD';
+  rows[203][6] = '537'; rows[203][12] = 'TQQQ';
+  // 시트 아래에 사용자가 추가한 최신 보유 블록 (SCHD 2,068주)
+  rows[205][6] = '7221'; rows[205][12] = 'K-SCHD';
+  rows[206][6] = '2068'; rows[206][12] = 'SCHD';
+  rows[207][6] = '537'; rows[207][12] = 'TQQQ';
+  // 그 아래에 다시 붙은 블록은 SCHD 수량이 아직 '로드 중...' 이라 이전 최신값(2,068)을 유지해야 합니다.
+  rows[209][6] = '7221'; rows[209][12] = 'K-SCHD';
+  rows[210][6] = '로드 중...'; rows[210][12] = 'SCHD';
+  rows[211][6] = '537'; rows[211][12] = 'TQQQ';
+
+  assert.deepEqual(extractCsvHoldings(rows), { kschdQty: 7221, schdQty: 2068, tqqqQty: 537 });
+
+  const payload = parsePublishedCsv(toCsv(rows));
+  assert.ok(payload);
+  assert.equal(payload.portfolio.kschdQty, 7221);
+  assert.equal(payload.portfolio.schdQty, 2068);
+  assert.equal(payload.portfolio.tqqqQty, 537);
 });
 
 test('parsePublishedCsv: returns null for empty or malformed input', () => {
