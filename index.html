@@ -679,6 +679,36 @@ let liveQuotes = {
 
 const QUOTE_KEYS = ["kschdPx", "kschdPrev", "schdPx", "schdPrev", "tqqqPx", "tqqqPrev", "fx", "fxPrev"];
 
+// >>> HANA-FX-START
+// 네이버 금융 환율 계산기 API(u1=keb, 하나은행 실시간 고시환율). Access-Control-Allow-Origin: * 지원.
+const HANA_FX_URL = "https://m.search.naver.com/p/csearch/content/qapirender.nhn?key=calculator&pkid=141&q=%ED%99%98%EC%9C%A8&where=m&u1=keb&u6=standardUnit&u7=0&u3=USD&u4=KRW&u8=down&u2=1";
+const HANA_FX_TIMEOUT_MS = 5000;
+
+function parseHanaFx(data) {
+  const entry = data && Array.isArray(data.country) ? data.country[1] : null;
+  const raw = entry && entry.value;
+  if (raw === null || raw === undefined) return null;
+  const rate = parseFloat(String(raw).replace(/,/g, "").trim());
+  if (!Number.isFinite(rate) || !(rate > 500 && rate < 3000)) return null;
+  return rate;
+}
+
+async function fetchHanaFx() {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), HANA_FX_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${HANA_FX_URL}&_t=${Date.now()}`, { cache: "no-store", signal: ctrl.signal });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return parseHanaFx(data);
+  } catch (e) {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+// <<< HANA-FX-END
+
 // >>> CSV-PARSER-START
 // 공개 게시된 구글 시트 CSV를 외부 라이브러리 없이 읽는 RFC-4180 파서 (GitHub Pages 등 정적 호스팅용)
 const PUBLISHED_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQ2Hnk05dZY1k_JbPX813KOsoc3OMtor4z0JAhHc5Y-a5n9OMortllIpnPI3V7MmQ/pub?output=csv";
@@ -1138,7 +1168,10 @@ function render() {
   const syncLabel = sheetLive
     ? `구글 시트 실시간 연동${sheetSyncedAt ? " " + csvPad2(sheetSyncedAt.getHours()) + ":" + csvPad2(sheetSyncedAt.getMinutes()) : ""}`
     : "실시간 시세";
-  document.getElementById("heroRefDate").textContent = `${syncLabel} · 환율 ${s.fx.toLocaleString("ko-KR")}원 · 배당 제외 순수 평가수익`;
+  const fxLabel = fxSource === "hana"
+    ? `하나은행 환율 ${s.fx.toLocaleString("ko-KR")}원`
+    : `환율 ${s.fx.toLocaleString("ko-KR")}원`;
+  document.getElementById("heroRefDate").textContent = `${syncLabel} · ${fxLabel} · 배당 제외 순수 평가수익`;
 
   // Fill editor inputs
   document.getElementById("inKschdQty").value = s.kschdQty;
@@ -1240,8 +1273,9 @@ function render() {
 
   const fxDiff = s.fx - fxPrev;
   const fxPct = fxPrev > 0 ? (fxDiff / fxPrev) * 100 : 0;
+  const fxSourceLabel = fxSource === "hana" ? "하나은행 환율" : "환율";
   document.getElementById("dailyFxLine").textContent =
-    `환율 ${fxPrev.toLocaleString("ko-KR")}원 → ${s.fx.toLocaleString("ko-KR")}원 (${fxDiff >= 0 ? "+" : ""}${fxDiff.toFixed(2)}원, ${fxPct >= 0 ? "+" : ""}${fxPct.toFixed(2)}%)`;
+    `${fxSourceLabel} ${fxPrev.toLocaleString("ko-KR")}원 → ${s.fx.toLocaleString("ko-KR")}원 (${fxDiff >= 0 ? "+" : ""}${fxDiff.toFixed(2)}원, ${fxPct >= 0 ? "+" : ""}${fxPct.toFixed(2)}%)`;
 
   // Allocation & Rebalancing (85% dividend / 15% TQQQ)
   const kPct = totalVal > 0 ? (kschdVal / totalVal) * 100 : 0;
@@ -1672,6 +1706,7 @@ document.getElementById("saveBtn").addEventListener("click", () => {
 const IS_GITHUB_PAGES = /(^|\.)github\.io$/i.test(location.hostname || "");
 let sheetLive = false;
 let sheetSyncedAt = null;
+let fxSource = "sheet"; // "sheet" = 구글 시트 GOOGLEFINANCE 환율, "hana" = 하나은행 실시간 고시환율
 
 function applyLivePayload(data) {
   if (!data || typeof data !== "object") return false;
@@ -1679,6 +1714,7 @@ function applyLivePayload(data) {
   for (const k of QUOTE_KEYS) {
     if (typeof data[k] === "number" && isFinite(data[k]) && data[k] > 0) {
       liveQuotes[k] = data[k];
+      if (k === "fx") fxSource = "sheet";
       applied = true;
     }
   }
@@ -1716,6 +1752,7 @@ async function refreshQuotes(manual, endpoint = "api/quotes") {
   const btn = document.getElementById("refreshBtn");
   if (manual && btn) btn.style.opacity = "0.6";
   try {
+    const hanaFxPromise = fetchHanaFx();
     let data = IS_GITHUB_PAGES ? null : await fetchApiJson(endpoint);
     let csvData = null;
     if (!data || !data.portfolio) {
@@ -1725,10 +1762,20 @@ async function refreshQuotes(manual, endpoint = "api/quotes") {
       data = { ...csvData, ...data, portfolio: data.portfolio || csvData.portfolio };
     }
     const payload = data || csvData;
+    let updated = false;
     if (payload && applyLivePayload(payload)) {
       sheetSyncedAt = new Date();
-      render();
+      updated = true;
     }
+    // 시트의 GOOGLEFINANCE 환율을 기본값으로 두고, 하나은행 실시간 고시환율이 오면 덮어씁니다.
+    // 조회 실패(null) 시에는 시트 환율이 그대로 남아 자연스럽게 폴백합니다.
+    const hanaRate = await hanaFxPromise;
+    if (hanaRate !== null) {
+      liveQuotes.fx = hanaRate;
+      fxSource = "hana";
+      updated = true;
+    }
+    if (updated) render();
   } catch (e) {
   } finally {
     if (manual && btn) btn.style.opacity = "1";

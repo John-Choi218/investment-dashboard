@@ -44,6 +44,8 @@ investment-dashboard-web/
 | `tqqqPx`, `tqqqPrev` | TQQQ 현재가·전일종가 | Yahoo Finance `TQQQ` |
 | `fx`, `fxPrev` | USD/KRW 환율·전일종가 | Yahoo Finance `KRW=X` |
 
+> **하나은행 실시간 환율 (프론트엔드)**: `index.html`은 구글 시트의 `GOOGLEFINANCE` 환율로 먼저 갱신한 뒤, 네이버 금융 환율 계산기 API(`u1=keb`, 하나은행 고시환율)를 5초 타임아웃으로 조회해 성공하면 현재 환율(`fx`)을 덮어씁니다. 실패 시에는 시트 환율로 폴백하며, 화면에는 `하나은행 환율 1,334.3원` 또는 `환율 1,334.3원`으로 출처가 표시됩니다.
+
 - 원본 `app.py`와 같은 계산식과 기본값(`DEFAULTS`)을 사용합니다.
 - 상승/하락 방향과 변동폭으로 전일종가를 계산하고, 일부 조회가 실패하면 이전 성공 값·기본값으로 폴백합니다.
 - Vercel 응답 헤더는 `Cache-Control: public, s-maxage=5, stale-while-revalidate=10`, Netlify 응답 헤더는 `Cache-Control: public, max-age=5`로 5초 동안 캐시를 재사용합니다(시트 수정 내용이 새로고침에 바로 보이도록 짧게 유지).
